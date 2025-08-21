@@ -43,9 +43,9 @@ export const NAVIGATION_ITEMS = [
     activeIcon: Squares2X2IconSolid 
   },
   { 
-    id: 'projects',
+    id: 'workspaces',
     name: 'Workspace', 
-    href: '/projects', 
+    href: '/workspaces', 
     icon: FolderIcon, 
     activeIcon: FolderIconSolid 
   },

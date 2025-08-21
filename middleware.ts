@@ -13,7 +13,7 @@ export async function middleware(request: NextRequest) {
     '/profile',
     '/settings',
     '/tasks',
-    '/projects',
+    '/workspaces',
     '/inbox',
     '/goals',
     '/board',

@@ -1,6 +1,7 @@
 import { supabase } from '../supabase/client';
 import type { Database } from '../supabase/client';
-import type { Work, CreateWorkDto, UpdateWorkDto, WorkQueryDto, WorkStatus } from '../../types/work.types';
+import type { Work, CreateWorkDto, UpdateWorkDto, WorkQueryDto } from '../../types/work.types';
+import { WorkStatus, WorkPriority, WorkType } from '../../types/work.types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // Work API - 워클리의 최소 작업 단위 (서버/클라이언트 공용)
@@ -10,6 +11,8 @@ export const works = {
    */
   list: async (userId: string, filters?: WorkQueryDto, client?: SupabaseClient) => {
     const supabaseClient = client || supabase;
+    
+    // 먼저 works 테이블에서 기본 데이터만 조회
     let query = supabaseClient
       .from('works')
       .select('*')
@@ -25,8 +28,8 @@ export const works = {
     if (filters?.type) {
       query = query.eq('type', filters.type)
     }
-    if (filters?.projectId) {
-      query = query.eq('project_id', filters.projectId)
+    if (filters?.workspaceId) {
+      query = query.eq('workspace_id', filters.workspaceId)
     }
     if (filters?.assigneeId) {
       query = query.eq('assignee_id', filters.assigneeId)
@@ -55,10 +58,53 @@ export const works = {
 
     const { data, error } = await query;
     
-    // 워크 타입으로 변환 (단순 버전 사용)
-    const works = data?.map(transformWorkToWorkSimple) || [];
+    if (error || !data) {
+      return { data: [], error };
+    }
     
-    return { data: works, error }
+    // 관련 데이터를 한 번에 조회 (배치 최적화)
+    const uniqueAssigneeIds = [...new Set(data.map(w => w.assignee_id).filter(Boolean))];
+    const uniqueReporterIds = [...new Set(data.map(w => w.reporter_id).filter(Boolean))];
+    const uniqueWorkspaceIds = [...new Set(data.map(w => w.workspace_id).filter(Boolean))];
+    
+    const [assigneesData, reportersData, workspacesData] = await Promise.all([
+      uniqueAssigneeIds.length > 0 
+        ? supabaseClient
+            .from('profiles')
+            .select('id, first_name, last_name, email, avatar_url')
+            .in('id', uniqueAssigneeIds)
+        : Promise.resolve({ data: [], error: null }),
+      uniqueReporterIds.length > 0
+        ? supabaseClient
+            .from('profiles')
+            .select('id, first_name, last_name, email, avatar_url')
+            .in('id', uniqueReporterIds)
+        : Promise.resolve({ data: [], error: null }),
+      uniqueWorkspaceIds.length > 0
+        ? supabaseClient
+            .from('workspaces')
+            .select('id, title, description')
+            .in('id', uniqueWorkspaceIds)
+        : Promise.resolve({ data: [], error: null })
+    ]);
+    
+    // 조회된 관련 데이터를 Map으로 변환 (빠른 검색을 위해)
+    const assigneesMap = new Map((assigneesData.data || []).map(p => [p.id, p]));
+    const reportersMap = new Map((reportersData.data || []).map(p => [p.id, p]));
+    const workspacesMap = new Map((workspacesData.data || []).map(p => [p.id, p]));
+    
+    // works 데이터와 관련 데이터를 결합
+    const worksWithRelations = data.map(work => ({
+      ...work,
+      assignee: work.assignee_id ? assigneesMap.get(work.assignee_id) || null : null,
+      reporter: work.reporter_id ? reportersMap.get(work.reporter_id) || null : null,
+      workspace: work.workspace_id ? workspacesMap.get(work.workspace_id) || null : null
+    }));
+    
+    // 워크 타입으로 변환
+    const works = worksWithRelations.map(transformWorkToWork);
+    
+    return { data: works, error: null }
   },
 
   /**
@@ -66,15 +112,117 @@ export const works = {
    */
   get: async (id: string, client?: SupabaseClient) => {
     const supabaseClient = client || supabase;
-    const { data, error } = await supabaseClient
-      .from('works')
-      .select('*')
-      .eq('id', id)
-      .single()
-
-    const work = data ? transformWorkToWorkSimple(data) : null;
     
-    return { data: work, error }
+    // 서버사이드에서 client 파라미터가 없으면 경고
+    if (!client && typeof window === 'undefined') {
+      console.warn('서버사이드에서 works.get 호출 시 인증된 client를 전달해야 합니다');
+    }
+    console.log('works.get 호출 - ID:', id);
+    
+    try {
+      // 먼저 기본 워크 데이터만 조회
+      const { data: workData, error: workError } = await supabaseClient
+        .from('works')
+        .select('*')
+        .eq('id', id)
+        .single();
+      
+      console.log('워크 조회 결과:', { 
+        hasData: !!workData, 
+        hasError: !!workError,
+        errorCode: workError?.code,
+        errorMessage: workError?.message,
+        workId: workData?.id,
+        workTitle: workData?.title
+      });
+      
+      if (workError) {
+        console.error('워크 기본 데이터 조회 실패:', workError);
+        return { data: null, error: workError };
+      }
+      
+      if (!workData) {
+        console.error('워크 데이터가 null입니다');
+        return { data: null, error: new Error('워크를 찾을 수 없습니다') };
+      }
+      
+      console.log('워크 기본 데이터 조회 성공:', workData.id, workData.title);
+      
+      // 그 다음 관련 데이터들을 개별적으로 조회
+      const promises = [];
+      
+      // assignee 정보 조회
+      if (workData.assignee_id) {
+        promises.push(
+          supabaseClient
+            .from('profiles')
+            .select('id, first_name, last_name, email, avatar_url')
+            .eq('id', workData.assignee_id)
+            .single()
+            .then(result => ({ type: 'assignee', data: result.data, error: result.error }))
+        );
+      }
+      
+      // reporter 정보 조회
+      if (workData.reporter_id && workData.reporter_id !== workData.assignee_id) {
+        promises.push(
+          supabaseClient
+            .from('profiles')
+            .select('id, first_name, last_name, email, avatar_url')
+            .eq('id', workData.reporter_id)
+            .single()
+            .then(result => ({ type: 'reporter', data: result.data, error: result.error }))
+        );
+      }
+      
+      // workspace 정보 조회
+      if (workData.workspace_id) {
+        promises.push(
+          supabaseClient
+            .from('workspaces')
+            .select('id, title, description')
+            .eq('id', workData.workspace_id)
+            .single()
+            .then(result => ({ type: 'workspace', data: result.data, error: result.error }))
+        );
+      }
+      
+      // 모든 관련 데이터를 병렬로 조회
+      const relatedResults = await Promise.all(promises);
+      
+      // 결과를 합치기
+      const combinedData = {
+        ...workData,
+        assignee: null,
+        reporter: null,
+        workspace: null
+      };
+      
+      relatedResults.forEach(result => {
+        if (!result.error && result.data) {
+          if (result.type === 'assignee') {
+            combinedData.assignee = result.data;
+          } else if (result.type === 'reporter') {
+            combinedData.reporter = result.data;
+          } else if (result.type === 'workspace') {
+            combinedData.workspace = result.data;
+          }
+        }
+      });
+      
+      // reporter와 assignee가 같은 경우 처리
+      if (workData.reporter_id === workData.assignee_id && combinedData.assignee) {
+        combinedData.reporter = combinedData.assignee;
+      }
+      
+      const work = transformWorkToWork(combinedData);
+      console.log('works.get 성공:', work.id, work.title);
+      
+      return { data: work, error: null };
+    } catch (exception) {
+      console.error('works.get 예외:', exception);
+      return { data: null, error: exception };
+    }
   },
 
   /**
@@ -87,20 +235,27 @@ export const works = {
       description: workData.description,
       assignee_id: workData.assigneeId || reporterId, // 기본값: 생성자가 담당자
       reporter_id: reporterId,
-      priority: workData.priority || 'medium',
-      type: workData.type || 'work',
-      status: 'todo', // 기본 상태
+      priority: workData.priority || WorkPriority.MEDIUM,
+      type: workData.type || WorkType.TASK,
+      status: WorkStatus.TODO, // 기본 상태
+      due_date: workData.dueDate,
+      start_date: workData.startDate,
+      tags: workData.tags || [],
+      workspace_id: workData.workspaceId,
     };
 
     const { data, error } = await supabaseClient
       .from('works')
       .insert(workInsertData)
       .select('*')
-      .single()
+      .single();
 
-    const work = data ? transformWorkToWorkSimple(data) : null;
-    
-    return { data: work, error }
+    if (error || !data) {
+      return { data: null, error };
+    }
+
+    // 생성된 워크에 대해 get 메서드 사용하여 관련 데이터 조회
+    return await works.get(data.id, supabaseClient);
   },
 
   /**
@@ -108,13 +263,22 @@ export const works = {
    */
   update: async (id: string, updates: UpdateWorkDto, client?: SupabaseClient) => {
     const supabaseClient = client || supabase;
+    const now = new Date().toISOString();
+    
     const workUpdates = {
       title: updates.title,
       description: updates.description,
+      description_markdown: (updates as any).descriptionMarkdown, // WorkDetail의 descriptionMarkdown 지원
       status: updates.status,
       priority: updates.priority,
-      type: updates.type,
-      updated_at: new Date().toISOString(),
+      assignee_id: updates.assigneeId, // 담당자 변경 지원
+      workspace_id: updates.workspaceId, // 워크스페이스 변경 지원
+      due_date: updates.dueDate,
+      start_date: updates.startDate,
+      tags: updates.tags,
+      updated_at: now,
+      // 상태가 'completed'로 변경될 때 completedAt 타임스탬프 기록
+      ...(updates.status === 'completed' && { completed_at: now }),
     };
 
     const { data, error } = await supabaseClient
@@ -122,11 +286,14 @@ export const works = {
       .update(workUpdates)
       .eq('id', id)
       .select('*')
-      .single()
+      .single();
 
-    const work = data ? transformWorkToWorkSimple(data) : null;
-    
-    return { data: work, error }
+    if (error || !data) {
+      return { data: null, error };
+    }
+
+    // 업데이트된 워크에 대해 get 메서드 사용하여 관련 데이터 조회
+    return await works.get(data.id, supabaseClient);
   },
 
   /**
@@ -134,21 +301,38 @@ export const works = {
    */
   updateStatus: async (id: string, status: WorkStatus, client?: SupabaseClient) => {
     const supabaseClient = client || supabase;
-    const updates = {
-      status: status,
-      updated_at: new Date().toISOString(),
-    };
-
-    const { data, error } = await supabaseClient
-      .from('works')
-      .update(updates)
-      .eq('id', id)
-      .select()
-      .single()
-
-    const work = data ? transformWorkToWorkSimple(data) : null;
+    const now = new Date().toISOString();
     
-    return { data: work, error }
+    try {
+      const updates = {
+        status: status,
+        updated_at: now,
+        // 상태가 'completed'로 변경될 때 completedAt 타임스탬프 기록
+        ...(status === 'completed' && { completed_at: now }),
+      };
+
+      const { data, error } = await supabaseClient
+        .from('works')
+        .update(updates)
+        .eq('id', id)
+        .select('*')
+        .single();
+
+      if (error) {
+        console.error('Supabase updateStatus error:', error);
+        return { data: null, error };
+      }
+
+      if (!data) {
+        return { data: null, error: null };
+      }
+
+      // 업데이트된 워크에 대해 get 메서드 사용하여 관련 데이터 조회
+      return await works.get(data.id, supabaseClient);
+    } catch (err) {
+      console.error('updateStatus exception:', err);
+      return { data: null, error: err };
+    }
   },
 
   /**
@@ -180,14 +364,16 @@ export const works = {
         return { data: null, error: worksError }
       }
 
-      // 통계 계산
+      // 통계 계산 (새로운 3단계 상태 시스템)
       const stats = {
         total: works.length,
+        todo: works.filter(w => w.status === 'todo').length, // 디폴트 상태
+        on_hold: works.filter(w => w.status === 'on-hold').length, // 보류 상태
+        completed: works.filter(w => w.status === 'completed').length, // 완료 상태
+        
+        // 기존 호환성을 위한 필드 (deprecated)
         pending: works.filter(w => w.status === 'todo').length,
-        in_progress: works.filter(w => w.status === 'in-progress').length,
-        completed: works.filter(w => w.status === 'completed').length,
-        blocked: works.filter(w => w.status === 'blocked').length,
-        deferred: works.filter(w => w.status === 'deferred').length
+        deferred: works.filter(w => w.status === 'on-hold').length
       }
 
       return { data: stats, error: null }
@@ -205,12 +391,12 @@ export const works = {
       const today = new Date().toISOString().split('T')[0];
       console.log('📅 getTodayWorks 호출 - 사용자:', userId, '날짜:', today);
       
-      // 핵심 필드만으로 최소 쿼리
+      // 핵심 필드만으로 최소 쿼리 (새로운 3단계 상태 시스템)
       const { data, error } = await supabaseClient
         .from('works')
         .select('id, title, description, status, priority, type, assignee_id, created_at')
         .eq('assignee_id', userId)
-        .in('status', ['todo', 'in-progress'])
+        .in('status', ['todo', 'on-hold']) // 디폴트와 보류 상태만 조회
         .order('created_at', { ascending: false })
         .limit(50);
 
@@ -282,45 +468,65 @@ export const works = {
 };
 
 /**
- * Supabase Work 데이터를 Work 타입으로 변환 (단순 버전 - 관계 없이)
+ * Supabase works 테이블 데이터를 Work 타입으로 변환
  */
-function transformWorkToWorkSimple(workData: any): Work {
+function transformWorkToWork(workData: any): Work & { descriptionMarkdown?: string } {
   return {
     id: workData.id,
     title: workData.title,
     description: workData.description,
+    descriptionMarkdown: workData.description_markdown, // WorkDetail 인터페이스 지원
     status: workData.status,
     priority: workData.priority,
     type: workData.type,
+    dueDate: workData.due_date,
+    startDate: workData.start_date,
+    completedAt: workData.completed_at,
+    workspaceId: workData.workspace_id,
     assigneeId: workData.assignee_id,
     reporterId: workData.reporter_id,
+    tags: workData.tags || [],
     createdAt: workData.created_at,
     updatedAt: workData.updated_at,
 
-    // works 테이블에 없는 필드들은 기본값으로 설정
-    dueDate: null,
-    startDate: null,
-    completedAt: null,
-    projectId: null,
-    goalId: null,
-    parentWorkId: null,
-    estimatedHours: null,
-    actualHours: null,
-    progress: 0,
-    workflowStageId: null,
-    tags: [],
-    customFields: {},
+    // 미래 확장용 필드들 (기본값)
+    goalId: undefined,
+    parentWorkId: undefined,
+    estimatedHours: undefined,
+    actualHours: undefined,
+    progress: undefined,
+    workflowStageId: undefined,
+    customFields: undefined,
 
-    // Relations - 기본값만 사용
-    project: undefined,
-    assignee: undefined,
-    reporter: undefined,
+    // Relations
+    workspace: workData.workspace ? {
+      id: workData.workspace.id,
+      name: workData.workspace.title,
+      description: workData.workspace.description,
+      ownerId: workData.workspace.owner_id
+    } : undefined,
+    assignee: workData.assignee ? {
+      id: workData.assignee.id,
+      name: `${workData.assignee.first_name} ${workData.assignee.last_name}`.trim(),
+      firstName: workData.assignee.first_name,
+      lastName: workData.assignee.last_name,
+      email: workData.assignee.email,
+      avatar: workData.assignee.avatar_url
+    } : undefined,
+    reporter: workData.reporter ? {
+      id: workData.reporter.id,
+      name: `${workData.reporter.first_name} ${workData.reporter.last_name}`.trim(),
+      firstName: workData.reporter.first_name,
+      lastName: workData.reporter.last_name,
+      email: workData.reporter.email,
+      avatar: workData.reporter.avatar_url
+    } : undefined,
     parentWork: undefined,
     subworks: [],
 
     // Computed properties
-    isOverdue: false, // due_date가 없으므로 항상 false
-    isDueSoon: false, // due_date가 없으므로 항상 false
+    isOverdue: workData.due_date ? new Date(workData.due_date) < new Date() && workData.status !== 'completed' : false,
+    isDueSoon: workData.due_date ? new Date(workData.due_date) <= new Date(Date.now() + 3 * 24 * 60 * 60 * 1000) : false,
     hasSubworks: false,
     hasDependencies: false,
     hasBlockingDependencies: false
@@ -341,7 +547,7 @@ function transformTaskToWork(taskData: any): Work {
     dueDate: taskData.due_date,
     startDate: taskData.start_date,
     completedAt: taskData.completed_at,
-    projectId: taskData.project_id,
+    workspaceId: taskData.workspace_id,
     goalId: taskData.goal_id,
     assigneeId: taskData.assignee_id,
     reporterId: taskData.reporter_id,
@@ -356,10 +562,11 @@ function transformTaskToWork(taskData: any): Work {
     updatedAt: taskData.updated_at,
 
     // Relations
-    project: taskData.project_id ? {
-      id: taskData.project_id,
-      name: 'Unknown Project', // 프로젝트 정보를 별도로 조회하지 않아 기본값 사용
-      description: undefined
+    workspace: taskData.workspace_id ? {
+      id: taskData.workspace_id,
+      name: 'Unknown Workspace', // 워크스페이스 정보를 별도로 조회하지 않아 기본값 사용
+      description: undefined,
+      ownerId: undefined
     } : undefined,
     assignee: taskData.assignee ? {
       id: taskData.assignee.id,

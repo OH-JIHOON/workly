@@ -1,13 +1,16 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import type { Work, WorkQueryDto, CreateWorkDto, UpdateWorkDto, WorkStatus } from '@/types/work.types';
+import type { Work, WorkQueryDto, CreateWorkDto, UpdateWorkDto } from '@/types/work.types';
+import { WorkStatus, WorkPriority, WorkType } from '@/types/work.types';
 import { useAuth } from '@/lib/stores/auth.store';
 
 // Work API 클라이언트 훅
 export function useWorks() {
   const [works, setWorks] = useState<Work[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(false); // 목록 조회용
+  const [createLoading, setCreateLoading] = useState(false); // 생성용
+  const [updateLoading, setUpdateLoading] = useState(false); // 업데이트용
   const [error, setError] = useState<string | null>(null);
   const { session } = useAuth();
   
@@ -28,7 +31,7 @@ export function useWorks() {
       if (filters?.status) queryParams.set('status', filters.status);
       if (filters?.priority) queryParams.set('priority', filters.priority);
       if (filters?.type) queryParams.set('type', filters.type);
-      if (filters?.projectId) queryParams.set('projectId', filters.projectId);
+      if (filters?.workspaceId) queryParams.set('workspaceId', filters.workspaceId);
       if (filters?.search) queryParams.set('search', filters.search);
       if (filters?.sortBy) queryParams.set('sortBy', filters.sortBy);
       if (filters?.sortOrder) queryParams.set('sortOrder', filters.sortOrder);
@@ -41,6 +44,7 @@ export function useWorks() {
         headers: getAuthHeaders(),
         credentials: 'include'
       });
+      
       const result = await response.json();
 
       if (!response.ok) {
@@ -84,10 +88,52 @@ export function useWorks() {
     }
   };
 
-  // 워크 생성
+  // 워크 생성 (Optimistic Updates 적용)
   const createWork = async (workData: CreateWorkDto): Promise<Work> => {
-    setLoading(true);
+    setCreateLoading(true);
     setError(null);
+    
+    // Optimistic Update: 임시 워크 생성
+    const tempId = `temp-${Date.now()}`;
+    const optimisticWork: Work = {
+      id: tempId,
+      title: workData.title,
+      description: workData.description || '',
+      status: WorkStatus.TODO,
+      priority: workData.priority || WorkPriority.MEDIUM,
+      type: workData.type || WorkType.TASK,
+      assigneeId: workData.assigneeId || undefined,
+      reporterId: session?.user?.id || '',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      
+      // 기본값들
+      dueDate: undefined,
+      startDate: undefined,
+      completedAt: undefined,
+      workspaceId: undefined,
+      goalId: undefined,
+      parentWorkId: undefined,
+      estimatedHours: undefined,
+      actualHours: undefined,
+      progress: 0,
+      workflowStageId: undefined,
+      tags: [],
+      customFields: {},
+      workspace: undefined,
+      assignee: undefined,
+      reporter: undefined,
+      parentWork: undefined,
+      subworks: [],
+      isOverdue: false,
+      isDueSoon: false,
+      hasSubworks: false,
+      hasDependencies: false,
+      hasBlockingDependencies: false
+    };
+
+    // 즉시 UI 업데이트 (Optimistic)
+    setWorks(prev => [optimisticWork, ...prev]);
     
     try {
       const response = await fetch('/api/works', {
@@ -103,16 +149,21 @@ export function useWorks() {
         throw new Error(result.error || '워크 생성에 실패했습니다.');
       }
 
-      // 로컬 상태 업데이트
-      setWorks(prev => [result.data, ...prev]);
+      // 성공: 임시 워크를 실제 워크로 교체
+      setWorks(prev => prev.map(work => 
+        work.id === tempId ? result.data : work
+      ));
       
       return result.data;
     } catch (err) {
+      // 실패: 임시 워크 제거 (롤백)
+      setWorks(prev => prev.filter(work => work.id !== tempId));
+      
       const errorMessage = err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.';
       setError(errorMessage);
       throw err;
     } finally {
-      setLoading(false);
+      setCreateLoading(false);
     }
   };
 
@@ -150,10 +201,25 @@ export function useWorks() {
     }
   };
 
-  // 워크 상태 변경
+  // 워크 상태 변경 (Optimistic Updates 적용)
   const updateWorkStatus = async (id: string, status: WorkStatus): Promise<Work> => {
-    setLoading(true);
+    setUpdateLoading(true);
     setError(null);
+    
+    // 현재 워크 상태 백업 (롤백용)
+    const currentWork = works.find(work => work.id === id);
+    if (!currentWork) {
+      throw new Error('워크를 찾을 수 없습니다.');
+    }
+    
+    // Optimistic Update: 즉시 상태 변경
+    setWorks(prev => 
+      prev.map(work => 
+        work.id === id 
+          ? { ...work, status, updatedAt: new Date().toISOString() }
+          : work
+      )
+    );
     
     try {
       const response = await fetch(`/api/works/${id}`, {
@@ -163,24 +229,43 @@ export function useWorks() {
         body: JSON.stringify({ status }),
       });
 
-      const result = await response.json();
+      // 응답이 JSON이 아닐 수 있으므로 안전하게 처리
+      let result;
+      const responseText = await response.text();
+      
+      try {
+        result = JSON.parse(responseText);
+      } catch (jsonError) {
+        console.error('JSON 파싱 오류:', jsonError);
+        console.error('Response text:', responseText);
+        throw new Error('서버 응답을 해석할 수 없습니다.');
+      }
 
       if (!response.ok) {
         throw new Error(result.error || '워크 상태 변경에 실패했습니다.');
       }
 
-      // 로컬 상태 업데이트
+      if (!result.data) {
+        throw new Error('서버에서 유효한 데이터를 반환하지 않았습니다.');
+      }
+
+      // 성공: 서버 데이터로 최종 업데이트
       setWorks(prev => 
         prev.map(work => work.id === id ? result.data : work)
       );
       
       return result.data;
     } catch (err) {
+      // 실패: 원래 상태로 롤백
+      setWorks(prev => 
+        prev.map(work => work.id === id ? currentWork : work)
+      );
+      
       const errorMessage = err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.';
       setError(errorMessage);
       throw err;
     } finally {
-      setLoading(false);
+      setUpdateLoading(false);
     }
   };
 
@@ -219,33 +304,20 @@ export function useWorks() {
     setError(null);
     
     try {
-      console.log('🔄 fetchTodayWorks 시작 - 헤더:', getAuthHeaders());
-      
       const response = await fetch('/api/works/today', {
         headers: getAuthHeaders(),
         credentials: 'include'
       });
       
-      console.log('📡 API 응답 상태:', response.status, response.statusText);
-      
       const result = await response.json();
-      console.log('📋 API 응답 내용:', result);
 
       if (!response.ok) {
-        console.error('❌ API 호출 실패:', {
-          status: response.status,
-          statusText: response.statusText,
-          error: result.error,
-          result: result
-        });
-        throw new Error(result.error || `API 오류 (${response.status}): 오늘 할 일을 불러오는데 실패했습니다.`);
+        throw new Error(result.error || '오늘 할 일을 불러오는데 실패했습니다.');
       }
 
       setWorks(result.data);
-      console.log('✅ fetchTodayWorks 성공:', result.data?.length, '개 작업');
       return result.data;
     } catch (err) {
-      console.error('💥 fetchTodayWorks 예외:', err);
       const errorMessage = err instanceof Error ? err.message : '알 수 없는 오류가 발생했습니다.';
       setError(errorMessage);
       throw err;
@@ -257,7 +329,9 @@ export function useWorks() {
 
   return {
     works,
-    loading,
+    loading, // 목록 조회 로딩
+    createLoading, // 생성 로딩
+    updateLoading, // 업데이트 로딩
     error,
     fetchWorks,
     fetchWork,

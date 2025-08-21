@@ -2,16 +2,15 @@
  * Work 관련 타입 정의 - 워클리의 최소 작업 단위
  */
 
-// Work 상태 (백엔드와 호환)
+// Work 상태 (단순화된 3단계 상태)
 export enum WorkStatus {
-  TODO = 'todo',
-  IN_PROGRESS = 'in-progress', // 백엔드 호환: in-progress (하이픈)
-  IN_REVIEW = 'in-review',
-  COMPLETED = 'completed', // 기본 완료 상태
-  DONE = 'done', // 호환성
-  BLOCKED = 'blocked', 
-  DEFERRED = 'deferred',
-  CANCELLED = 'cancelled',
+  TODO = 'todo', // 디폴트 상태 - 수행해야 할 업무
+  ON_HOLD = 'on-hold', // 보류 상태 - 일시정지된 업무
+  COMPLETED = 'completed', // 완료 상태 - 완료된 업무
+
+  // 기존 호환성을 위한 alias (실제로는 위 3가지만 사용)
+  DEFERRED = 'on-hold', // 기존 deferred -> on-hold로 매핑
+  DONE = 'completed', // 기존 done -> completed로 매핑
 }
 
 // Work 우선순위
@@ -22,16 +21,6 @@ export enum WorkPriority {
   URGENT = 'urgent',
 }
 
-// Work 타입
-export enum WorkType {
-  TASK = 'task', // 기본 작업 단위 (Supabase와 호환)
-  WORK = 'work', // 워클리 작업 단위 (호환성)
-  BUG = 'bug',
-  FEATURE = 'feature',
-  IMPROVEMENT = 'improvement',
-  EPIC = 'epic',
-  STORY = 'story',
-}
 
 // 기본 사용자 정보
 export interface WorkUser {
@@ -43,8 +32,8 @@ export interface WorkUser {
   avatar?: string;
 }
 
-// 프로젝트 정보
-export interface WorkProject {
+// 워크스페이스 정보
+export interface WorkWorkspace {
   id: string;
   name: string;
   description?: string;
@@ -96,26 +85,28 @@ export interface Work {
   description?: string;
   status: WorkStatus;
   priority: WorkPriority;
-  type: WorkType;
+  type: WorkType;           // 워크 타입 추가
   dueDate?: string;
   startDate?: string;
   completedAt?: string;
-  projectId?: string;
-  goalId?: string;
+  workspaceId?: string;
   assigneeId?: string;
-  reporterId?: string; // 선택적으로 변경
-  parentWorkId?: string;
-  estimatedHours?: number;
-  actualHours?: number; // 선택적으로 변경
-  progress?: number; // 선택적으로 변경
-  workflowStageId?: string;
+  reporterId: string;
   tags: string[];
-  customFields: { [key: string]: string | number | boolean };
   createdAt: string;
   updatedAt: string;
 
+  // 미래 확장용 필드들 (현재는 기본값)
+  goalId?: string;
+  parentWorkId?: string;
+  estimatedHours?: number;
+  actualHours?: number;
+  progress?: number;
+  workflowStageId?: string;
+  customFields?: { [key: string]: string | number | boolean };
+
   // Relations
-  project?: WorkProject;
+  workspace?: WorkWorkspace;
   assignee?: WorkUser;
   reporter?: WorkUser; // 선택적으로 변경
   parentWork?: Work;
@@ -139,11 +130,11 @@ export interface Work {
 export interface CreateWorkDto {
   title: string;
   description?: string;
-  projectId?: string;
+  type?: WorkType;          // 워크 타입 추가
+  workspaceId?: string;
   assigneeId?: string;
   parentWorkId?: string;
   priority?: WorkPriority;
-  type?: WorkType;
   dueDate?: string;
   startDate?: string;
   estimatedHours?: number;
@@ -158,7 +149,9 @@ export interface UpdateWorkDto {
   description?: string;
   status?: WorkStatus;
   priority?: WorkPriority;
-  type?: WorkType;
+  type?: WorkType;          // 워크 타입 추가
+  assigneeId?: string; // 담당자 변경 지원
+  workspaceId?: string; // 워크스페이스(프로젝트) 변경 지원
   dueDate?: string;
   startDate?: string;
   estimatedHours?: number;
@@ -174,8 +167,8 @@ export interface WorkQueryDto {
   limit?: number;
   status?: WorkStatus;
   priority?: WorkPriority;
-  type?: WorkType;
-  projectId?: string;
+  type?: WorkType;          // 워크 타입 추가
+  workspaceId?: string;
   assigneeId?: string;
   reporterId?: string;
   dueDate?: string;
@@ -199,17 +192,20 @@ export interface PaginatedResponse<T> {
 // GTD 컨텍스트
 export type GTDContext = 'inbox' | 'next' | 'waiting' | 'someday';
 
-// 스마트 필터
-export type SmartFilter = 'today' | 'completed' | 'all';
+// 기본 스마트 필터 (기존 호환성)
+export type BasicSmartFilter = 'today' | 'completed' | 'all';
 
-// 워크 통계
+// 워크 통계 (새로운 3단계 상태 시스템)
 export interface WorkStats {
   total: number;
-  todo: number;
-  inProgress: number;
-  done: number;
-  blocked: number;
-  overdue: number;
+  todo: number; // 디폴트 상태
+  on_hold: number; // 보류 상태
+  completed: number; // 완료 상태
+  overdue: number; // 마감일 지난 항목
+
+  // 기존 호환성을 위한 필드 (deprecated)
+  pending?: number; // = todo
+  deferred?: number; // = on_hold
 }
 
 // 워크 활동
@@ -247,11 +243,11 @@ export interface WorkBoard {
   id: string;
   name: string;
   description?: string;
-  projectId?: string;
+  workspaceId?: string;
   columns: WorkBoardColumn[];
   settings?: {
     swimlanes?: 'none' | 'assignee' | 'priority' | 'type';
-    grouping?: 'none' | 'project' | 'assignee';
+    grouping?: 'none' | 'workspace' | 'assignee';
   };
 }
 
@@ -331,10 +327,9 @@ export interface UpdateWorkDetailDto extends UpdateWorkDto {
 // ========================
 export type TaskStatus = WorkStatus;
 export type TaskPriority = WorkPriority;
-export type TaskType = WorkType;
 export type Task = Work;
 export type TaskUser = WorkUser;
-export type TaskProject = WorkProject;
+export type TaskWorkspace = WorkWorkspace;
 export type TaskLabel = WorkLabel;
 export type TaskComment = WorkComment;
 export type TaskDependency = WorkDependency;
@@ -352,3 +347,136 @@ export type TaskRelationshipType = WorkRelationshipType;
 export type TaskRelationship = WorkRelationship;
 export type TaskDetail = WorkDetail;
 export type UpdateTaskDetailDto = UpdateWorkDetailDto;
+
+// ========================
+// 고급 필터링 및 정렬 시스템
+// ========================
+
+// 기본 보기 탭 종류
+export enum WorkViewType {
+  ACTIVE = 'active',      // todo 상태의 모든 작업
+  ON_HOLD = 'on-hold',    // on-hold 상태의 작업
+  COMPLETED = 'completed' // completed 상태의 작업
+}
+
+// 워크 타입 (업무 종류)
+export enum WorkType {
+  TASK = 'task',           // 일반 작업
+  BUG = 'bug',             // 버그
+  FEATURE = 'feature',     // 기능
+  IMPROVEMENT = 'improvement', // 개선
+  RESEARCH = 'research'    // 연구/조사
+}
+
+// 스마트 필터 종류
+export enum SmartFilterType {
+  ASSIGNEE = 'assignee',     // 담당자 필터
+  TAGS = 'tags',             // 태그 필터
+  DUE_DATE = 'dueDate',      // 마감일 필터
+  PRIORITY = 'priority',     // 우선순위 필터
+  TYPE = 'type',             // 워크 타입 필터
+  WORKSPACE = 'workspace'    // 워크스페이스 필터
+}
+
+// 날짜 범위 필터 옵션
+export enum DateRangeFilter {
+  TODAY = 'today',           // 오늘
+  THIS_WEEK = 'thisWeek',    // 이번 주
+  NEXT_WEEK = 'nextWeek',    // 다음 주
+  THIS_MONTH = 'thisMonth',  // 이번 달
+  NEXT_MONTH = 'nextMonth',  // 다음 달
+  NO_DATE = 'noDate',        // 날짜 없음
+  OVERDUE = 'overdue',       // 기한 초과
+  CUSTOM = 'custom'          // 사용자 정의 범위
+}
+
+// 개별 스마트 필터 객체
+export interface SmartFilter {
+  id: string;
+  type: SmartFilterType;
+  label: string;              // 화면에 표시될 레이블 (e.g., "담당자: 오지훈")
+  value: string | string[];   // 필터 값
+  operator?: 'equals' | 'contains' | 'in' | 'not_in' | 'range'; // 필터 연산자
+}
+
+// 정렬 옵션
+export enum SortOption {
+  IMPORTANCE = 'importance',     // 중요도 순 (기본)
+  DUE_DATE = 'dueDate',          // 마감일 순
+  CREATION_DATE = 'createdAt',   // 생성일 순
+  PRIORITY = 'priority',         // 우선순위 순
+  TITLE = 'title',               // 이름 순
+  STATUS = 'status',             // 상태 순
+  ASSIGNEE = 'assignee'          // 담당자 순
+}
+
+// 정렬 방향
+export enum SortDirection {
+  ASC = 'asc',   // 오름차순
+  DESC = 'desc'  // 내림차순
+}
+
+// 전체 필터링 및 정렬 상태
+export interface WorkFiltersAndSort {
+  // 기본 보기
+  view: WorkViewType;
+  
+  // 스마트 필터들
+  filters: SmartFilter[];
+  
+  // 정렬 옵션
+  sortBy: SortOption;
+  sortDirection: SortDirection;
+  
+  // 검색어 (선택적)
+  searchQuery?: string;
+  
+  // 커스텀 날짜 범위 (DateRangeFilter.CUSTOM 사용시)
+  customDateRange?: {
+    startDate: string;
+    endDate: string;
+  };
+}
+
+// 필터 가능한 값들의 옵션
+export interface FilterOption {
+  value: string;
+  label: string;
+  count?: number; // 해당 필터값을 가진 워크의 개수
+}
+
+// 필터 그룹 (UI 표시용)
+export interface FilterGroup {
+  type: SmartFilterType;
+  label: string;
+  icon?: string;
+  options: FilterOption[];
+  allowMultiple: boolean; // 다중 선택 허용 여부
+}
+
+// 워크 필터링 결과
+export interface FilteredWorksResult {
+  works: Work[];
+  totalCount: number;
+  filteredCount: number;
+  appliedFilters: SmartFilter[];
+  availableFilters: FilterGroup[];
+}
+
+// 프리셋 필터 (자주 사용하는 필터 조합)
+export interface FilterPreset {
+  id: string;
+  name: string;
+  description?: string;
+  filters: WorkFiltersAndSort;
+  isDefault?: boolean;
+  userId?: string; // 사용자별 프리셋
+}
+
+// 필터 히스토리 (최근 사용한 필터 추적)
+export interface FilterHistory {
+  id: string;
+  filters: WorkFiltersAndSort;
+  usedAt: string;
+  userId: string;
+}

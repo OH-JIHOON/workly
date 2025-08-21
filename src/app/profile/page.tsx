@@ -8,7 +8,6 @@ import {
 } from '@heroicons/react/24/outline'
 import ContentHeader from '@/components/layout/ContentHeader'
 import MainContainer from '@/components/layout/MainContainer'
-import LoginBanner from '@/components/ui/LoginBanner'
 import { useAuth } from '@/lib/stores/auth.store'
 
 // 단순한 사용자 정보 인터페이스

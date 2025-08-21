@@ -6,7 +6,7 @@
 // 계층구조 타입
 export enum HierarchyType {
   INDEPENDENT = 'independent',    // 독립적 업무
-  PROJECT_ONLY = 'project_only',  // 프로젝트에만 속함 (목표 없음)
+  WORKSPACE_ONLY = 'workspace_only',  // 워크스페이스에만 속함 (목표 없음)
   GOAL_DIRECT = 'goal_direct',    // 목표에 직접 속함 (프로젝트 없음)
   FULL_HIERARCHY = 'full_hierarchy' // 완전한 계층 (업무 -> 프로젝트 -> 목표)
 }
@@ -14,9 +14,9 @@ export enum HierarchyType {
 // 계층구조 선택 옵션
 export interface HierarchyChoice {
   type: HierarchyType
-  projectId?: string    // 기존 프로젝트 선택
+  workspaceId?: string    // 기존 프로젝트 선택
   goalId?: string      // 기존 목표 선택
-  createProject?: {    // 새 프로젝트 생성
+  createWorkspace?: {    // 새 워크스페이스 생성
     title: string
     description?: string
     goalId?: string    // 상위 목표 연결
@@ -44,7 +44,7 @@ export interface WorklyTask {
   
   // 계층구조 (핵심!)
   hierarchyType: HierarchyType
-  projectId?: string      // 프로젝트 연결 (선택적)
+  workspaceId?: string      // 프로젝트 연결 (선택적)
   goalId?: string         // 목표 연결 (선택적, 직접 연결 또는 프로젝트 통해 간접 연결)
   
   // 실행 관련
@@ -78,7 +78,7 @@ export interface WorklyTask {
 // 계층구조 관계 인터페이스
 export interface HierarchyRelation {
   taskId: string
-  projectId?: string
+  workspaceId?: string
   goalId?: string
   relationshipType: HierarchyType
   establishedAt: string
@@ -90,7 +90,7 @@ export interface HierarchyChangeRequest {
   taskId: string
   fromHierarchy: {
     type: HierarchyType
-    projectId?: string
+    workspaceId?: string
     goalId?: string
   }
   toHierarchy: HierarchyChoice
@@ -112,10 +112,10 @@ export interface HierarchyAnalytics {
   
   // 연결 관계 분석
   connections: {
-    projectConnection?: {
-      projectId: string
-      projectTitle: string
-      projectProgress: number
+    workspaceConnection?: {
+      workspaceId: string
+      workspaceTitle: string
+      workspaceProgress: number
       contributionPercentage: number
     }
     goalConnection?: {
@@ -129,14 +129,14 @@ export interface HierarchyAnalytics {
   
   // 영향도 분석
   impact: {
-    onProject?: number      // 0-100 (프로젝트에 미치는 영향)
+    onWorkspace?: number      // 0-100 (워크스페이스에 미치는 영향)
     onGoal?: number        // 0-100 (목표에 미치는 영향)
     independence: number    // 0-100 (독립성 점수)
   }
   
   // 추천사항
   recommendations: {
-    shouldMoveToProject?: string
+    shouldMoveToWorkspace?: string
     shouldConnectToGoal?: string
     shouldBecomeIndependent?: string
   }
@@ -145,7 +145,7 @@ export interface HierarchyAnalytics {
 // 유틸리티 함수들을 위한 인터페이스
 export interface HierarchyUtils {
   // 계층구조 경로 생성
-  getHierarchyPath(task: WorklyTask, project?: Project): string
+  getHierarchyPath(task: WorklyTask, workspace?: Workspace): string
   
   // 계층구조 변경 가능 여부 확인
   canChangeHierarchy(task: WorklyTask, newHierarchy: HierarchyChoice): HierarchyValidation
@@ -157,7 +157,7 @@ export interface HierarchyUtils {
   isIndependentTask(task: WorklyTask): boolean
   
   // 프로젝트를 통한 목표 연결 확인
-  isGoalConnectedThroughProject(task: WorklyTask): boolean
+  isGoalConnectedThroughWorkspace(task: WorklyTask): boolean
   
   // 직접 목표 연결 확인
   isDirectlyConnectedToGoal(task: WorklyTask): boolean
@@ -180,18 +180,18 @@ export interface TodayTasksOptimized {
   // 계층구조별 그룹화
   groupedByHierarchy: {
     independent: WorklyTask[]
-    byProject: {
-      projectId: string
-      projectTitle: string
+    byWorkspace: {
+      workspaceId: string
+      workspaceTitle: string
       tasks: WorklyTask[]
     }[]
     byGoal: {
       goalId: string
       goalTitle: string
       directTasks: WorklyTask[]  // 목표에 직접 연결된 업무
-      projectTasks: {
-        projectId: string
-        projectTitle: string
+      workspaceTasks: {
+        workspaceId: string
+        workspaceTitle: string
         tasks: WorklyTask[]
       }[]
     }[]
@@ -239,8 +239,8 @@ export const TypeGuards = {
     return task.hierarchyType === HierarchyType.INDEPENDENT
   },
   
-  hasProjectConnection: (task: WorklyTask): boolean => {
-    return task.hierarchyType === HierarchyType.PROJECT_ONLY || 
+  hasWorkspaceConnection: (task: WorklyTask): boolean => {
+    return task.hierarchyType === HierarchyType.WORKSPACE_ONLY || 
            task.hierarchyType === HierarchyType.FULL_HIERARCHY
   },
   
@@ -251,7 +251,7 @@ export const TypeGuards = {
 }
 
 // 기존 타입들 import (순환 참조 방지)
-import { TaskStatus, Priority as TaskPriority, TaskType, Project } from './api.types'
+import { TaskStatus, Priority as TaskPriority, TaskType, Workspace } from './api.types'
 
 // 빠른 업무 생성을 위한 타입
 interface QuickCreateTaskDto {

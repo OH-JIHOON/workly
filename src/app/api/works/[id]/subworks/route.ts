@@ -34,7 +34,7 @@ export async function GET(
     const { data, error } = await works.getSubworks(params.id);
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: (error as any)?.message || 'Unknown error' }, { status: 500 });
     }
 
     return NextResponse.json({ 

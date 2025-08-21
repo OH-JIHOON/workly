@@ -7,6 +7,8 @@
 export * from './work.types';
 export * from './workly-core.types';
 export * from './unified-navigation.types';
+export * from './workspace.types';
+export * from './notion-slack.types';
 
 // 기존 타입들 (중복 회피) - 실제 존재하는 타입만 export
 export type { UserPreferences } from './api.types';
@@ -16,9 +18,9 @@ export type { NavigationItem } from './navigation.types';
 export const WORKLY_METHODOLOGY = {
   name: 'Workly Unique Methodology',
   version: '1.0.0',
-  hierarchy: ['Goal', 'Project', 'Task'] as const,
+  hierarchy: ['Goal', 'Workspace', 'Task'] as const,
   workflow: ['Capture', 'Plan', 'Execute', 'Review'] as const,
-  navigation: ['Tasks', 'Projects', 'Profile'] as const,
+  navigation: ['Tasks', 'Workspaces', 'Profile'] as const,
 } as const;
 
 // 워크플로우 단계별 색상 테마
@@ -52,10 +54,10 @@ export const NAVIGATION_CONFIG = {
     color: '#3B82F6',
     label: '업무',
   },
-  projects: {
+  workspaces: {
     icon: 'Folder',
     color: '#10B981',
-    label: '프로젝트',
+    label: '워크스페이스',
   },
   // inbox, goals 설정 제거됨
   profile: {

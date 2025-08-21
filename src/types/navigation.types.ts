@@ -6,7 +6,7 @@
 // 메인 네비게이션 항목
 export enum NavigationItem {
   TASKS = 'tasks',           // Work (업무)
-  PROJECTS = 'projects',     // Workspace (프로젝트)
+  WORKSPACES = 'workspaces',     // Workspace (워크스페이스)
   PROFILE = 'profile',       // Worker (프로필)
 }
 
@@ -35,7 +35,7 @@ export interface FloatingAction {
   id: string;
   label: string;
   icon: string;
-  action: 'quick-capture' | 'add-task' | 'add-project';
+  action: 'quick-capture' | 'add-task' | 'add-workspace';
   color?: string;
   shortcut?: string;        // 키보드 단축키
 }
@@ -100,6 +100,6 @@ export interface UserNavigationContext {
   workflow: WorkflowState;
   quickStats: {
     todayTasksCount: number;
-    activeProjectsCount: number;
+    activeWorkspacesCount: number;
   };
 }

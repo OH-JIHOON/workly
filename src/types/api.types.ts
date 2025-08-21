@@ -88,7 +88,7 @@ export interface NotificationPreferences {
   taskAssigned: boolean
   taskCompleted: boolean
   taskDue: boolean
-  projectUpdates: boolean
+  workspaceUpdates: boolean
   mentions: boolean
   weeklyDigest: boolean
   dailyReminder: boolean
@@ -111,20 +111,20 @@ export interface DashboardPreferences {
   layout: 'grid' | 'list'
   widgets: {
     myTasks: boolean
-    recentProjects: boolean
+    recentWorkspaces: boolean
     teamActivity: boolean
     notifications: boolean
     calendar: boolean
     quickStats: boolean
   }
-  defaultView: 'dashboard' | 'projects' | 'tasks' | 'board'
+  defaultView: 'dashboard' | 'workspaces' | 'tasks' | 'board'
 }
 
-// 프로젝트 타입
-export interface Project extends BaseEntity {
+// 워크스페이스 타입
+export interface Workspace extends BaseEntity {
   title: string
   description?: string
-  status: ProjectStatus
+  status: WorkspaceStatus
   priority: Priority
   startDate?: string
   endDate?: string
@@ -139,15 +139,15 @@ export interface Project extends BaseEntity {
   icon?: string
   ownerId: string
   owner: User
-  members: ProjectMember[]
+  members: WorkspaceMember[]
   tasks: Task[]
   tasksCount: number
   completedTasksCount: number
-  settings: ProjectSettings
-  visibility: ProjectVisibility
+  settings: WorkspaceSettings
+  visibility: WorkspaceVisibility
 }
 
-export enum ProjectStatus {
+export enum WorkspaceStatus {
   PLANNING = 'planning',
   ACTIVE = 'active', // 백엔드 호환성을 위해 추가
   IN_PROGRESS = 'in-progress',
@@ -157,13 +157,13 @@ export enum ProjectStatus {
   ARCHIVED = 'archived'
 }
 
-export enum ProjectVisibility {
+export enum WorkspaceVisibility {
   PRIVATE = 'private',
   TEAM = 'team',
   PUBLIC = 'public'
 }
 
-export interface ProjectMember {
+export interface WorkspaceMember {
   userId: string
   user: User
   role: ProjectRole
@@ -171,21 +171,21 @@ export interface ProjectMember {
   permissions: ProjectPermission[]
 }
 
-export enum ProjectRole {
+export enum WorkspaceRole {
   OWNER = 'owner',
   ADMIN = 'admin',
   MEMBER = 'member',
   VIEWER = 'viewer'
 }
 
-// 프로젝트 멤버 역할 (ProjectRole과 동일)
-export type ProjectMemberRole = ProjectRole;
-export const ProjectMemberRole = ProjectRole;
+// 워크스페이스 멤버 역할 (WorkspaceRole과 동일)
+export type WorkspaceMemberRole = WorkspaceRole;
+export const WorkspaceMemberRole = WorkspaceRole;
 
-export enum ProjectPermission {
-  VIEW_PROJECT = 'view_project',
-  EDIT_PROJECT = 'edit_project',
-  DELETE_PROJECT = 'delete_project',
+export enum WorkspacePermission {
+  VIEW_WORKSPACE = 'view_workspace',
+  EDIT_WORKSPACE = 'edit_workspace',
+  DELETE_WORKSPACE = 'delete_workspace',
   MANAGE_MEMBERS = 'manage_members',
   CREATE_TASKS = 'create_tasks',
   EDIT_TASKS = 'edit_tasks',
@@ -194,7 +194,13 @@ export enum ProjectPermission {
   MANAGE_SETTINGS = 'manage_settings'
 }
 
-export interface ProjectSettings {
+// 호환성을 위한 ProjectRole과 ProjectPermission alias
+export type ProjectRole = WorkspaceRole
+export type ProjectPermission = WorkspacePermission
+export const ProjectRole = WorkspaceRole
+export const ProjectPermission = WorkspacePermission
+
+export interface WorkspaceSettings {
   allowGuestAccess: boolean
   requireApprovalForTasks: boolean
   enableTimeTracking: boolean
@@ -222,9 +228,9 @@ export enum Priority {
   URGENT = 'urgent'
 }
 
-// 프로젝트 우선순위 (Priority와 동일)
-export type ProjectPriority = Priority;
-export const ProjectPriority = Priority;
+// 워크스페이스 우선순위 (Priority와 동일)
+export type WorkspacePriority = Priority;
+export const WorkspacePriority = Priority;
 
 // 업무 타입
 export interface Task extends BaseEntity {
@@ -236,8 +242,8 @@ export interface Task extends BaseEntity {
   dueDate?: string
   startDate?: string
   completedAt?: string
-  projectId?: string
-  project?: Project
+  workspaceId?: string
+  workspace?: Workspace
   assigneeId?: string
   assignee?: User
   reporterId: string
@@ -545,11 +551,11 @@ export interface AcceptInviteRequest {
   password: string
 }
 
-// 프로젝트 관련 요청/응답 타입
-export interface CreateProjectRequest {
+// 워크스페이스 관련 요청/응답 타입
+export interface CreateWorkspaceRequest {
   title: string
   description?: string
-  status?: ProjectStatus
+  status?: WorkspaceStatus
   priority?: Priority
   startDate?: string
   endDate?: string
@@ -558,15 +564,15 @@ export interface CreateProjectRequest {
   tags?: string[]
   color?: string
   icon?: string
-  visibility?: ProjectVisibility
-  settings?: Partial<ProjectSettings>
+  visibility?: WorkspaceVisibility
+  settings?: Partial<WorkspaceSettings>
   memberIds?: string[]
 }
 
-export interface UpdateProjectRequest {
+export interface UpdateWorkspaceRequest {
   title?: string
   description?: string
-  status?: ProjectStatus
+  status?: WorkspaceStatus
   priority?: Priority
   startDate?: string
   endDate?: string
@@ -575,18 +581,18 @@ export interface UpdateProjectRequest {
   tags?: string[]
   color?: string
   icon?: string
-  visibility?: ProjectVisibility
-  settings?: Partial<ProjectSettings>
+  visibility?: WorkspaceVisibility
+  settings?: Partial<WorkspaceSettings>
 }
 
-export interface ProjectSearchQuery {
+export interface WorkspaceSearchQuery {
   query?: string
-  status?: ProjectStatus
+  status?: WorkspaceStatus
   priority?: Priority
   ownerId?: string
   memberId?: string
   tags?: string[]
-  visibility?: ProjectVisibility
+  visibility?: WorkspaceVisibility
   isArchived?: boolean
   page?: number
   limit?: number
@@ -594,18 +600,18 @@ export interface ProjectSearchQuery {
   sortOrder?: 'asc' | 'desc'
 }
 
-export interface AddProjectMemberRequest {
+export interface AddWorkspaceMemberRequest {
   userId: string
-  role: ProjectRole
-  permissions?: ProjectPermission[]
+  role: WorkspaceRole
+  permissions?: WorkspacePermission[]
 }
 
-export interface UpdateProjectMemberRequest {
-  role?: ProjectRole
-  permissions?: ProjectPermission[]
+export interface UpdateWorkspaceMemberRequest {
+  role?: WorkspaceRole
+  permissions?: WorkspacePermission[]
 }
 
-export interface ProjectListResponse extends PaginatedResponse<Project> {}
+export interface WorkspaceListResponse extends PaginatedResponse<Workspace> {}
 
 // 태스크 관련 요청/응답 타입
 export interface CreateTaskRequest {
@@ -615,7 +621,7 @@ export interface CreateTaskRequest {
   priority?: Priority
   dueDate?: string
   startDate?: string
-  projectId?: string
+  workspaceId?: string
   assigneeId?: string
   parentTaskId?: string
   estimatedHours?: number
@@ -650,7 +656,7 @@ export interface TaskSearchQuery {
   status?: TaskStatus
   priority?: Priority
   type?: TaskType
-  projectId?: string
+  workspaceId?: string
   assigneeId?: string
   reporterId?: string
   parentTaskId?: string
@@ -700,7 +706,7 @@ export interface UpdateTimeEntryRequest {
 export interface TimeEntrySearchQuery {
   userId?: string
   taskId?: string
-  projectId?: string
+  workspaceId?: string
   startDate?: string
   endDate?: string
   billable?: boolean
@@ -733,7 +739,7 @@ export interface CreateTaskLabelRequest {
   name: string
   color: string
   description?: string
-  projectId?: string
+  workspaceId?: string
 }
 
 export interface UpdateTaskLabelRequest {

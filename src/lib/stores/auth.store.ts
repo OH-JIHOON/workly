@@ -9,6 +9,7 @@ interface AuthState {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  isLoading: boolean; // loading의 alias
   error: any;
   isInitialized: boolean;
   isAuthenticated: boolean;
@@ -28,6 +29,7 @@ export const useAuth = create<AuthState>((set, get) => ({
   user: null,
   session: null,
   loading: true,
+  get isLoading() { return this.loading; }, // loading의 getter alias
   error: null,
   isInitialized: false,
   isAuthenticated: false,
@@ -36,7 +38,6 @@ export const useAuth = create<AuthState>((set, get) => ({
     if (get().isInitialized) return;
 
     supabase.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
-      console.log('onAuthStateChange', event, session);
       set({ 
         user: session?.user ?? null, 
         session, 
@@ -56,11 +57,9 @@ export const useAuth = create<AuthState>((set, get) => ({
         loading: false 
       });
     }).catch(error => {
-      console.error('Error getting initial session:', error);
+      console.error('초기 세션 오류:', error);
       set({ isInitialized: true, loading: false, error });
     });
-
-    set({ loading: false, isInitialized: true });
   },
 
   signInWithGoogle: async () => {
