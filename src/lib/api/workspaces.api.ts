@@ -1,5 +1,14 @@
+import { apiClient } from './client';
 import { supabase } from '../supabase/client';
-import type { Database } from '../supabase/client';
+import type { Database, Tables } from '../../types/supabase';
+import type { 
+  WorkspaceWithDetails,
+  ApiResponse,
+  PaginatedResponse,
+  FilterOptions,
+  SortOptions,
+  PaginationOptions
+} from '../../types/workly-api.types';
 import type { 
   Workspace, 
   CreateWorkspaceDto, 
