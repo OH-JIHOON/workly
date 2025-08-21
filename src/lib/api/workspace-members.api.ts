@@ -1,15 +1,9 @@
-import { supabase } from '../supabase/client';
-import type { Database } from '../supabase/client';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { apiClient } from './client';
+import type { Database, Tables, TablesInsert, TablesUpdate } from '../../types/supabase';
+import type { ApiResponse } from '../../types/workly-api.types';
 
-// 워크스페이스 멤버 타입 정의
-export interface WorkspaceMember {
-  id: string;
-  workspaceId: string;
-  userId: string;
-  role: 'owner' | 'admin' | 'member' | 'guest';
-  joinedAt: string;
-  invitedBy?: string;
+// 워크스페이스 멤버 타입 정의 (Database 스키마와 일치)
+export type WorkspaceMember = Tables<'workspace_members'> & {
   user?: {
     id: string;
     email: string;
@@ -23,17 +17,25 @@ export interface WorkspaceMember {
     firstName?: string;
     lastName?: string;
   };
-}
+};
 
 // 멤버 초대 DTO
 export interface InviteMemberDto {
   email: string;
   role?: 'admin' | 'member' | 'guest';
+  permissions?: string[];
 }
 
 // 멤버 역할 업데이트 DTO
 export interface UpdateMemberRoleDto {
   role: 'admin' | 'member' | 'guest';
+  permissions?: string[];
+}
+
+// 권한 체크 결과
+export interface PermissionCheckResult {
+  hasPermission: boolean;
+  role: 'owner' | 'admin' | 'member' | 'guest' | null;
 }
 
 // 워크스페이스 멤버 API
@@ -41,62 +43,51 @@ export const workspaceMembers = {
   /**
    * 워크스페이스 멤버 목록 조회
    */
-  list: async (workspaceId: string, client?: SupabaseClient) => {
-    const supabaseClient = client || supabase;
-    
-    try {
-      const { data, error } = await supabaseClient
+  list: async (workspaceId: string): Promise<ApiResponse<WorkspaceMember[]>> => {
+    return apiClient.query(async (client) => {
+      const { data, error } = await client
         .from('workspace_members')
         .select(`
           *,
-          user:profiles!user_id(id, email, first_name, last_name, avatar_url),
-          inviter:profiles!invited_by(id, email, first_name, last_name)
+          user:profiles!user_id(id, email, first_name, last_name, avatar_url)
         `)
         .eq('workspace_id', workspaceId)
         .order('joined_at', { ascending: false });
 
       if (error) {
-        console.error('멤버 목록 조회 오류:', error);
         return { data: [], error };
       }
 
-      const members = (data || []).map(transformToWorkspaceMember);
-      return { data: members, error: null };
-    } catch (exception) {
-      console.error('workspaceMembers.list 예외:', exception);
-      return { data: [], error: exception };
-    }
+      const transformedMembers = (data || []).map(transformToWorkspaceMember);
+      return { data: transformedMembers, error: null };
+    });
   },
 
   /**
    * 특정 멤버 조회
    */
-  get: async (workspaceId: string, userId: string, client?: SupabaseClient) => {
-    const supabaseClient = client || supabase;
-    
-    try {
-      const { data, error } = await supabaseClient
+  get: async (
+    workspaceId: string, 
+    userId: string
+  ): Promise<ApiResponse<WorkspaceMember>> => {
+    return apiClient.query(async (client) => {
+      const { data, error } = await client
         .from('workspace_members')
         .select(`
           *,
-          user:profiles!user_id(id, email, first_name, last_name, avatar_url),
-          inviter:profiles!invited_by(id, email, first_name, last_name)
+          user:profiles!user_id(id, email, first_name, last_name, avatar_url)
         `)
         .eq('workspace_id', workspaceId)
         .eq('user_id', userId)
         .single();
 
       if (error) {
-        console.error('멤버 조회 오류:', error);
         return { data: null, error };
       }
 
-      const member = data ? transformToWorkspaceMember(data) : null;
-      return { data: member, error: null };
-    } catch (exception) {
-      console.error('workspaceMembers.get 예외:', exception);
-      return { data: null, error: exception };
-    }
+      const transformedMember = data ? transformToWorkspaceMember(data) : null;
+      return { data: transformedMember, error: null };
+    });
   },
 
   /**
@@ -105,18 +96,19 @@ export const workspaceMembers = {
   inviteByEmail: async (
     workspaceId: string, 
     inviteData: InviteMemberDto, 
-    inviterId: string, 
-    client?: SupabaseClient
-  ) => {
-    const supabaseClient = client || supabase;
-    
-    try {
+    inviterId: string
+  ): Promise<ApiResponse<WorkspaceMember>> => {
+    return apiClient.query(async (client) => {
       // 이메일로 사용자 검색
-      const { data: existingUser } = await supabaseClient
+      const { data: existingUser, error: userError } = await client
         .from('profiles')
         .select('id, email')
         .eq('email', inviteData.email)
         .single();
+
+      if (userError && userError.code !== 'PGRST116') {
+        return { data: null, error: userError };
+      }
 
       if (!existingUser) {
         return { 
@@ -126,12 +118,16 @@ export const workspaceMembers = {
       }
 
       // 이미 멤버인지 확인
-      const { data: existingMember } = await supabaseClient
+      const { data: existingMember, error: memberCheckError } = await client
         .from('workspace_members')
         .select('id')
         .eq('workspace_id', workspaceId)
         .eq('user_id', existingUser.id)
         .single();
+
+      if (memberCheckError && memberCheckError.code !== 'PGRST116') {
+        return { data: null, error: memberCheckError };
+      }
 
       if (existingMember) {
         return { 
@@ -141,35 +137,90 @@ export const workspaceMembers = {
       }
 
       // 멤버 추가
-      const memberData = {
+      const memberInsertData: TablesInsert<'workspace_members'> = {
         workspace_id: workspaceId,
         user_id: existingUser.id,
         role: inviteData.role || 'member',
-        invited_by: inviterId,
+        permissions: inviteData.permissions || [],
         joined_at: new Date().toISOString()
       };
 
-      const { data, error } = await supabaseClient
+      const { data: newMember, error: insertError } = await client
         .from('workspace_members')
-        .insert(memberData)
+        .insert(memberInsertData)
         .select(`
           *,
-          user:profiles!user_id(id, email, first_name, last_name, avatar_url),
-          inviter:profiles!invited_by(id, email, first_name, last_name)
+          user:profiles!user_id(id, email, first_name, last_name, avatar_url)
         `)
         .single();
 
-      if (error) {
-        console.error('멤버 초대 오류:', error);
-        return { data: null, error };
+      if (insertError) {
+        return { data: null, error: insertError };
       }
 
-      const newMember = data ? transformToWorkspaceMember(data) : null;
-      return { data: newMember, error: null };
-    } catch (exception) {
-      console.error('workspaceMembers.inviteByEmail 예외:', exception);
-      return { data: null, error: exception };
-    }
+      return { 
+        data: newMember ? transformToWorkspaceMember(newMember) : null, 
+        error: null 
+      };
+    });
+  },
+
+  /**
+   * 멤버를 사용자 ID로 직접 추가
+   */
+  addMember: async (
+    workspaceId: string,
+    userId: string,
+    role: 'admin' | 'member' | 'guest' = 'member',
+    permissions: string[] = []
+  ): Promise<ApiResponse<WorkspaceMember>> => {
+    return apiClient.query(async (client) => {
+      // 이미 멤버인지 확인
+      const { data: existingMember, error: memberCheckError } = await client
+        .from('workspace_members')
+        .select('id')
+        .eq('workspace_id', workspaceId)
+        .eq('user_id', userId)
+        .single();
+
+      if (memberCheckError && memberCheckError.code !== 'PGRST116') {
+        return { data: null, error: memberCheckError };
+      }
+
+      if (existingMember) {
+        return { 
+          data: null, 
+          error: new Error('이미 워크스페이스의 멤버입니다.') 
+        };
+      }
+
+      // 멤버 추가
+      const memberInsertData: TablesInsert<'workspace_members'> = {
+        workspace_id: workspaceId,
+        user_id: userId,
+        role: role,
+        permissions: permissions,
+        joined_at: new Date().toISOString()
+      };
+
+      const { data: newMember, error: insertError } = await client
+        .from('workspace_members')
+        .insert(memberInsertData)
+        .select(`
+          *,
+          user:profiles!user_id(id, email, first_name, last_name, avatar_url)
+        `)
+        .single();
+
+      if (insertError) {
+        return { data: null, error: insertError };
+      }
+
+      return { 
+        data: newMember ? transformToWorkspaceMember(newMember) : null, 
+        error: null 
+      };
+    });
   },
 
   /**
@@ -178,63 +229,52 @@ export const workspaceMembers = {
   updateRole: async (
     workspaceId: string, 
     userId: string, 
-    updateData: UpdateMemberRoleDto, 
-    client?: SupabaseClient
-  ) => {
-    const supabaseClient = client || supabase;
-    
-    try {
-      const { data, error } = await supabaseClient
+    updateData: UpdateMemberRoleDto
+  ): Promise<ApiResponse<WorkspaceMember>> => {
+    const memberUpdateData: TablesUpdate<'workspace_members'> = {
+      role: updateData.role,
+      permissions: updateData.permissions
+    };
+
+    return apiClient.query(async (client) => {
+      const { data, error } = await client
         .from('workspace_members')
-        .update({ 
-          role: updateData.role,
-          updated_at: new Date().toISOString()
-        })
+        .update(memberUpdateData)
         .eq('workspace_id', workspaceId)
         .eq('user_id', userId)
         .select(`
           *,
-          user:profiles!user_id(id, email, first_name, last_name, avatar_url),
-          inviter:profiles!invited_by(id, email, first_name, last_name)
+          user:profiles!user_id(id, email, first_name, last_name, avatar_url)
         `)
         .single();
 
       if (error) {
-        console.error('멤버 역할 업데이트 오류:', error);
         return { data: null, error };
       }
 
-      const updatedMember = data ? transformToWorkspaceMember(data) : null;
-      return { data: updatedMember, error: null };
-    } catch (exception) {
-      console.error('workspaceMembers.updateRole 예외:', exception);
-      return { data: null, error: exception };
-    }
+      return { 
+        data: data ? transformToWorkspaceMember(data) : null, 
+        error: null 
+      };
+    });
   },
 
   /**
    * 멤버 제거 (강퇴)
    */
-  remove: async (workspaceId: string, userId: string, client?: SupabaseClient) => {
-    const supabaseClient = client || supabase;
-    
-    try {
-      const { error } = await supabaseClient
+  remove: async (
+    workspaceId: string, 
+    userId: string
+  ): Promise<ApiResponse<void>> => {
+    return apiClient.query(async (client) => {
+      const { error } = await client
         .from('workspace_members')
         .delete()
         .eq('workspace_id', workspaceId)
         .eq('user_id', userId);
 
-      if (error) {
-        console.error('멤버 제거 오류:', error);
-        return { error };
-      }
-
-      return { error: null };
-    } catch (exception) {
-      console.error('workspaceMembers.remove 예외:', exception);
-      return { error: exception };
-    }
+      return { data: null, error };
+    });
   },
 
   /**
@@ -243,30 +283,37 @@ export const workspaceMembers = {
   checkPermission: async (
     workspaceId: string, 
     userId: string, 
-    requiredRole: 'owner' | 'admin' | 'member' | 'guest' = 'member',
-    client?: SupabaseClient
-  ) => {
-    const supabaseClient = client || supabase;
-    
+    requiredRole: 'owner' | 'admin' | 'member' | 'guest' = 'member'
+  ): Promise<PermissionCheckResult> => {
     try {
+      const client = apiClient.getSupabaseClient();
+      
       // 워크스페이스 소유자 확인
-      const { data: workspace } = await supabaseClient
+      const { data: workspace, error: workspaceError } = await client
         .from('workspaces')
         .select('owner_id')
         .eq('id', workspaceId)
         .single();
 
+      if (workspaceError) {
+        return { hasPermission: false, role: null };
+      }
+
       if (workspace?.owner_id === userId) {
-        return { hasPermission: true, role: 'owner' as const };
+        return { hasPermission: true, role: 'owner' };
       }
 
       // 멤버 역할 확인
-      const { data: member } = await supabaseClient
+      const { data: member, error: memberError } = await client
         .from('workspace_members')
         .select('role')
         .eq('workspace_id', workspaceId)
         .eq('user_id', userId)
         .single();
+
+      if (memberError) {
+        return { hasPermission: false, role: null };
+      }
 
       if (!member) {
         return { hasPermission: false, role: null };
@@ -286,8 +333,8 @@ export const workspaceMembers = {
         hasPermission: userRoleLevel >= requiredRoleLevel,
         role: member.role as 'admin' | 'member' | 'guest'
       };
-    } catch (exception) {
-      console.error('workspaceMembers.checkPermission 예외:', exception);
+    } catch (error) {
+      console.error('Permission check error:', error);
       return { hasPermission: false, role: null };
     }
   },
@@ -295,52 +342,104 @@ export const workspaceMembers = {
   /**
    * 워크스페이스 멤버 수 조회
    */
-  getCount: async (workspaceId: string, client?: SupabaseClient) => {
-    const supabaseClient = client || supabase;
-    
-    try {
-      const { count, error } = await supabaseClient
+  getCount: async (workspaceId: string): Promise<ApiResponse<number>> => {
+    return apiClient.query(async (client) => {
+      const { count, error } = await client
         .from('workspace_members')
         .select('*', { count: 'exact', head: true })
         .eq('workspace_id', workspaceId);
 
       if (error) {
-        console.error('멤버 수 조회 오류:', error);
-        return { count: 0, error };
+        return { data: 0, error };
       }
 
       // 소유자 포함해서 +1
-      return { count: (count || 0) + 1, error: null };
-    } catch (exception) {
-      console.error('workspaceMembers.getCount 예외:', exception);
-      return { count: 0, error: exception };
+      return { data: (count || 0) + 1, error: null };
+    });
+  },
+
+  /**
+   * 사용자가 멤버인 모든 워크스페이스 조회
+   */
+  getUserWorkspaces: async (userId: string): Promise<ApiResponse<WorkspaceMember[]>> => {
+    return apiClient.query(async (client) => {
+      const { data, error } = await client
+        .from('workspace_members')
+        .select(`
+          *,
+          workspace:workspaces!workspace_id(id, title, description, type, status, color, icon)
+        `)
+        .eq('user_id', userId)
+        .order('joined_at', { ascending: false });
+
+      if (error) {
+        return { data: [], error };
+      }
+
+      const transformedMembers = (data || []).map(transformToWorkspaceMember);
+      return { data: transformedMembers, error: null };
+    });
+  },
+
+  /**
+   * 워크스페이스 멤버 배치 초대
+   */
+  inviteMultiple: async (
+    workspaceId: string,
+    invites: Array<{ email: string; role?: 'admin' | 'member' | 'guest' }>,
+    inviterId: string
+  ): Promise<ApiResponse<{ 
+    successful: WorkspaceMember[]; 
+    failed: Array<{ email: string; error: string }> 
+  }>> => {
+    const successful: WorkspaceMember[] = [];
+    const failed: Array<{ email: string; error: string }> = [];
+
+    for (const invite of invites) {
+      try {
+        const result = await workspaceMembers.inviteByEmail(
+          workspaceId,
+          invite,
+          inviterId
+        );
+
+        if (result.data) {
+          successful.push(result.data);
+        } else {
+          failed.push({
+            email: invite.email,
+            error: result.error?.message || '알 수 없는 오류'
+          });
+        }
+      } catch (error) {
+        failed.push({
+          email: invite.email,
+          error: error instanceof Error ? error.message : '알 수 없는 오류'
+        });
+      }
     }
+
+    return {
+      data: { successful, failed },
+      error: null,
+      loading: false
+    };
   }
 };
 
-/**
- * Supabase workspace_members 테이블 데이터를 WorkspaceMember 타입으로 변환
- */
+// 유틸리티 함수
 function transformToWorkspaceMember(memberData: any): WorkspaceMember {
   return {
-    id: memberData.id,
+    ...memberData,
     workspaceId: memberData.workspace_id,
     userId: memberData.user_id,
-    role: memberData.role,
     joinedAt: memberData.joined_at,
-    invitedBy: memberData.invited_by,
     user: memberData.user ? {
       id: memberData.user.id,
       email: memberData.user.email,
       firstName: memberData.user.first_name,
       lastName: memberData.user.last_name,
       avatarUrl: memberData.user.avatar_url
-    } : undefined,
-    inviter: memberData.inviter ? {
-      id: memberData.inviter.id,
-      email: memberData.inviter.email,
-      firstName: memberData.inviter.first_name,
-      lastName: memberData.inviter.last_name
     } : undefined
   };
 }

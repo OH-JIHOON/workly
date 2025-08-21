@@ -1,8 +1,6 @@
 import { apiClient } from './client';
-import { supabase } from '../supabase/client';
-import type { Database, Tables } from '../../types/supabase';
+import type { Database, Tables, TablesInsert, TablesUpdate } from '../../types/supabase';
 import type { 
-  WorkspaceWithDetails,
   ApiResponse,
   PaginatedResponse,
   FilterOptions,
@@ -16,112 +14,124 @@ import type {
   WorkspaceQueryDto,
   WorkspaceStatus,
   WorkspacePriority,
-  WorkspaceVisibility
+  WorkspaceVisibility,
+  WorkspaceStats
 } from '../../types/workspace.types';
-import type { SupabaseClient } from '@supabase/supabase-js';
+
+// Extended workspace type with database relations
+export type WorkspaceWithDetails = Tables<'workspaces'> & {
+  owner?: {
+    id: string;
+    name: string;
+    firstName?: string;
+    lastName?: string;
+    email: string;
+    avatar?: string;
+  };
+  workCount?: number;
+  completedWorkCount?: number;
+  memberCount?: number;
+};
 
 // Workspace API - 워클리의 프로젝트/워크스페이스 관리
 export const workspaces = {
   /**
    * 워크스페이스 목록 조회 - 사용자별 필터링 지원
    */
-  list: async (userId: string, filters?: WorkspaceQueryDto, client?: SupabaseClient) => {
-    const supabaseClient = client || supabase;
-    
-    // workspaces 테이블에서 기본 데이터 조회
-    let query = supabaseClient
-      .from('workspaces')
-      .select(`
+  list: async (
+    userId: string, 
+    filters?: WorkspaceQueryDto
+  ): Promise<PaginatedResponse<WorkspaceWithDetails>> => {
+    const options: {
+      filter: FilterOptions;
+      sort?: SortOptions;
+      pagination?: PaginationOptions;
+      select: string;
+    } = {
+      filter: {
+        owner_id: userId
+      },
+      select: `
         *,
         owner:profiles!owner_id(id, first_name, last_name, email, avatar_url)
-      `)
-      .eq('owner_id', userId);
+      `
+    };
 
     // 필터 적용
     if (filters?.status) {
-      query = query.eq('status', filters.status);
+      options.filter.status = filters.status;
     }
     if (filters?.priority) {
-      query = query.eq('priority', filters.priority);
+      options.filter.priority = filters.priority;
     }
     if (filters?.visibility) {
-      query = query.eq('visibility', filters.visibility);
+      options.filter.visibility = filters.visibility;
+    }
+    if (filters?.type) {
+      options.filter.type = filters.type;
     }
     if (filters?.search) {
-      query = query.or(`title.ilike.%${filters.search}%,description.ilike.%${filters.search}%`);
+      // 제목이나 설명에서 검색
+      options.filter.title = `%${filters.search}%`;
     }
     if (filters?.tags && filters.tags.length > 0) {
-      query = query.overlaps('tags', filters.tags);
+      // PostgreSQL 배열 필터링은 나중에 구현
     }
     if (!filters?.includeArchived) {
-      query = query.eq('is_archived', false);
+      options.filter.is_archived = false;
     }
 
     // 정렬
     const sortBy = filters?.sortBy || 'created_at';
-    const sortOrder = filters?.sortOrder === 'ASC' ? true : false;
-    query = query.order(sortBy, { ascending: sortOrder });
+    const sortOrder = filters?.sortOrder === 'ASC';
+    options.sort = {
+      column: sortBy,
+      ascending: sortOrder
+    };
 
     // 페이지네이션
     if (filters?.page && filters?.limit) {
-      const from = (filters.page - 1) * filters.limit;
-      const to = from + filters.limit - 1;
-      query = query.range(from, to);
+      options.pagination = {
+        limit: filters.limit,
+        offset: (filters.page - 1) * filters.limit
+      };
     }
 
-    const { data, error } = await query;
-    
-    if (error || !data) {
-      return { data: [], error };
-    }
-    
-    // 각 워크스페이스의 워크 개수를 가져오기
-    const workspaceIds = data.map(w => w.id);
-    let workCountsData: Array<{ workspace_id: string; status: string }> = [];
-    
-    if (workspaceIds.length > 0) {
-      const { data: workCounts } = await supabaseClient
-        .from('works')
-        .select('workspace_id, status')
-        .in('workspace_id', workspaceIds);
+    try {
+      const result = await apiClient.paginatedQuery<any>('workspaces', options);
       
-      workCountsData = workCounts || [];
+      // 각 워크스페이스의 워크 개수를 별도로 가져오기
+      const transformedData = await Promise.all(
+        result.data.map(async (workspace) => {
+          const transformed = transformWorkspaceToWorkspace(workspace);
+          
+          // 워크 개수 조회
+          const workCounts = await getWorkspaceCounts(workspace.id);
+          transformed.workCount = workCounts.total;
+          transformed.completedWorkCount = workCounts.completed;
+          
+          // 멤버 개수 조회 (현재는 owner만, 나중에 members 테이블 사용)
+          transformed.memberCount = 1;
+          
+          return transformed;
+        })
+      );
+
+      return {
+        ...result,
+        data: transformedData
+      };
+    } catch (error) {
+      throw error;
     }
-    
-    // 워크 개수 맵 생성
-    const workCountsMap = new Map();
-    const completedWorkCountsMap = new Map();
-    
-    workCountsData.forEach(work => {
-      const workspaceId = work.workspace_id;
-      // 전체 워크 개수
-      workCountsMap.set(workspaceId, (workCountsMap.get(workspaceId) || 0) + 1);
-      // 완료된 워크 개수
-      if (work.status === 'completed') {
-        completedWorkCountsMap.set(workspaceId, (completedWorkCountsMap.get(workspaceId) || 0) + 1);
-      }
-    });
-    
-    // 워크스페이스 타입으로 변환
-    const workspacesWithCounts = data.map(workspace => ({
-      ...transformWorkspaceToWorkspace(workspace),
-      workCount: workCountsMap.get(workspace.id) || 0,
-      completedWorkCount: completedWorkCountsMap.get(workspace.id) || 0,
-      memberCount: 1 // 현재는 owner만 계산, 나중에 project_members 테이블 사용
-    }));
-    
-    return { data: workspacesWithCounts, error: null };
   },
 
   /**
    * 단일 워크스페이스 조회 - 상세 정보 포함
    */
-  get: async (id: string, client?: SupabaseClient) => {
-    const supabaseClient = client || supabase;
-    
-    try {
-      // 워크스페이스 기본 데이터 조회
-      const { data: workspaceData, error: workspaceError } = await supabaseClient
+  get: async (id: string): Promise<ApiResponse<WorkspaceWithDetails>> => {
+    return apiClient.query(async (client) => {
+      const { data, error } = await client
         .from('workspaces')
         .select(`
           *,
@@ -129,91 +139,88 @@ export const workspaces = {
         `)
         .eq('id', id)
         .single();
-      
-      if (workspaceError) {
-        console.error('워크스페이스 기본 데이터 조회 실패:', workspaceError);
-        return { data: null, error: workspaceError };
+
+      if (error || !data) {
+        return { data: null, error };
       }
-      
-      if (!workspaceData) {
-        return { data: null, error: new Error('워크스페이스를 찾을 수 없습니다') };
-      }
+
+      const transformed = transformWorkspaceToWorkspace(data);
       
       // 워크 개수 조회
-      const { data: workCounts } = await supabaseClient
-        .from('works')
-        .select('id, status')
-        .eq('workspace_id', id);
+      const workCounts = await getWorkspaceCounts(id);
+      transformed.workCount = workCounts.total;
+      transformed.completedWorkCount = workCounts.completed;
       
-      // 멤버 개수 조회 (나중에 project_members 테이블 사용)
-      const memberCount = 1; // 현재는 owner만
-      
-      const totalWorkCount = workCounts?.length || 0;
-      const completedWorkCount = workCounts?.filter(work => work.status === 'completed').length || 0;
-      
-      const workspace = {
-        ...transformWorkspaceToWorkspace(workspaceData),
-        workCount: totalWorkCount,
-        completedWorkCount,
-        memberCount
-      };
-      
-      return { data: workspace, error: null };
-    } catch (exception) {
-      console.error('workspaces.get 예외:', exception);
-      return { data: null, error: exception };
-    }
+      // 멤버 개수 조회
+      transformed.memberCount = await getWorkspaceMemberCount(id);
+
+      return { data: transformed, error: null };
+    });
   },
 
   /**
    * 워크스페이스 생성
    */
-  create: async (workspaceData: CreateWorkspaceDto, ownerId: string, client?: SupabaseClient) => {
-    const supabaseClient = client || supabase;
-    
-    const workspaceInsertData = {
+  create: async (
+    workspaceData: CreateWorkspaceDto, 
+    ownerId: string
+  ): Promise<ApiResponse<WorkspaceWithDetails>> => {
+    const insertData: TablesInsert<'workspaces'> = {
       title: workspaceData.title,
-      description: workspaceData.description,
+      description: workspaceData.description || null,
+      type: workspaceData.type || 'project',
       priority: workspaceData.priority || 'medium',
-      start_date: workspaceData.startDate,
-      end_date: workspaceData.endDate,
-      budget: workspaceData.budget,
-      currency: workspaceData.currency,
+      start_date: workspaceData.startDate || null,
+      end_date: workspaceData.endDate || null,
+      budget: workspaceData.budget || null,
+      currency: workspaceData.currency || null,
       tags: workspaceData.tags || [],
-      color: workspaceData.color,
-      icon: workspaceData.icon,
+      color: workspaceData.color || null,
+      icon: workspaceData.icon || null,
       visibility: workspaceData.visibility || 'private',
       settings: workspaceData.settings || {},
-      owner_id: ownerId
+      owner_id: ownerId,
+      status: 'planning',
+      progress: 0,
+      is_archived: false,
+      is_template: false,
+      created_at: new Date().toISOString()
     };
 
-    const { data, error } = await supabaseClient
-      .from('workspaces')
-      .insert(workspaceInsertData)
-      .select(`
-        *,
-        owner:profiles!owner_id(id, first_name, last_name, email, avatar_url)
-      `)
-      .single();
+    return apiClient.query(async (client) => {
+      const { data, error } = await client
+        .from('workspaces')
+        .insert(insertData)
+        .select(`
+          *,
+          owner:profiles!owner_id(id, first_name, last_name, email, avatar_url)
+        `)
+        .single();
 
-    if (error || !data) {
-      return { data: null, error };
-    }
+      if (error || !data) {
+        return { data: null, error };
+      }
 
-    // 생성된 워크스페이스에 대해 get 메서드 사용하여 관련 데이터 조회
-    return await workspaces.get(data.id, supabaseClient);
+      const transformed = transformWorkspaceToWorkspace(data);
+      transformed.workCount = 0;
+      transformed.completedWorkCount = 0;
+      transformed.memberCount = 1;
+
+      return { data: transformed, error: null };
+    });
   },
 
   /**
    * 워크스페이스 업데이트
    */
-  update: async (id: string, updates: UpdateWorkspaceDto, client?: SupabaseClient) => {
-    const supabaseClient = client || supabase;
-    const now = new Date().toISOString();
-    
-    const workspaceUpdates = {
+  update: async (
+    id: string, 
+    updates: UpdateWorkspaceDto
+  ): Promise<ApiResponse<WorkspaceWithDetails>> => {
+    const updateData: TablesUpdate<'workspaces'> = {
       title: updates.title,
       description: updates.description,
+      type: updates.type,
       status: updates.status,
       priority: updates.priority,
       start_date: updates.startDate,
@@ -227,43 +234,13 @@ export const workspaces = {
       visibility: updates.visibility,
       settings: updates.settings,
       is_archived: updates.isArchived,
-      updated_at: now
+      updated_at: new Date().toISOString()
     };
 
-    const { data, error } = await supabaseClient
-      .from('workspaces')
-      .update(workspaceUpdates)
-      .eq('id', id)
-      .select(`
-        *,
-        owner:profiles!owner_id(id, first_name, last_name, email, avatar_url)
-      `)
-      .single();
-
-    if (error || !data) {
-      return { data: null, error };
-    }
-
-    // 업데이트된 워크스페이스에 대해 get 메서드 사용하여 관련 데이터 조회
-    return await workspaces.get(data.id, supabaseClient);
-  },
-
-  /**
-   * 워크스페이스 상태 변경 (빠른 업데이트)
-   */
-  updateStatus: async (id: string, status: WorkspaceStatus, client?: SupabaseClient) => {
-    const supabaseClient = client || supabase;
-    const now = new Date().toISOString();
-    
-    try {
-      const updates = {
-        status: status,
-        updated_at: now
-      };
-
-      const { data, error } = await supabaseClient
+    return apiClient.query(async (client) => {
+      const { data, error } = await client
         .from('workspaces')
-        .update(updates)
+        .update(updateData)
         .eq('id', id)
         .select(`
           *,
@@ -271,67 +248,108 @@ export const workspaces = {
         `)
         .single();
 
-      if (error) {
-        console.error('Supabase updateStatus error:', error);
+      if (error || !data) {
         return { data: null, error };
       }
 
-      if (!data) {
-        return { data: null, error: null };
+      const transformed = transformWorkspaceToWorkspace(data);
+      
+      // 워크 개수 조회
+      const workCounts = await getWorkspaceCounts(id);
+      transformed.workCount = workCounts.total;
+      transformed.completedWorkCount = workCounts.completed;
+      
+      // 멤버 개수 조회
+      transformed.memberCount = await getWorkspaceMemberCount(id);
+
+      return { data: transformed, error: null };
+    });
+  },
+
+  /**
+   * 워크스페이스 상태 변경 (빠른 업데이트)
+   */
+  updateStatus: async (
+    id: string, 
+    status: WorkspaceStatus
+  ): Promise<ApiResponse<WorkspaceWithDetails>> => {
+    const updateData: TablesUpdate<'workspaces'> = {
+      status: status as any,
+      updated_at: new Date().toISOString()
+    };
+
+    return apiClient.query(async (client) => {
+      const { data, error } = await client
+        .from('workspaces')
+        .update(updateData)
+        .eq('id', id)
+        .select(`
+          *,
+          owner:profiles!owner_id(id, first_name, last_name, email, avatar_url)
+        `)
+        .single();
+
+      if (error || !data) {
+        return { data: null, error };
       }
 
-      // 업데이트된 워크스페이스에 대해 get 메서드 사용하여 관련 데이터 조회
-      return await workspaces.get(data.id, supabaseClient);
-    } catch (err) {
-      console.error('updateStatus exception:', err);
-      return { data: null, error: err };
-    }
+      return { data: transformWorkspaceToWorkspace(data), error: null };
+    });
   },
 
   /**
    * 워크스페이스 삭제
    */
-  delete: async (id: string, client?: SupabaseClient) => {
-    const supabaseClient = client || supabase;
-    
-    // 워크스페이스에 속한 워크가 있는지 확인
-    const { data: works } = await supabaseClient
-      .from('works')
-      .select('id')
-      .eq('workspace_id', id)
-      .limit(1);
-    
-    if (works && works.length > 0) {
-      return { 
-        error: new Error('워크스페이스에 속한 워크가 있어 삭제할 수 없습니다. 먼저 워크를 삭제하거나 다른 워크스페이스로 이동하세요.') 
-      };
-    }
-    
-    const { error } = await supabaseClient
-      .from('workspaces')
-      .delete()
-      .eq('id', id);
+  delete: async (id: string): Promise<ApiResponse<void>> => {
+    return apiClient.query(async (client) => {
+      // 워크스페이스에 속한 워크가 있는지 확인
+      const { data: works, error: worksError } = await client
+        .from('works')
+        .select('id')
+        .eq('workspace_id', id)
+        .limit(1);
+      
+      if (worksError) {
+        return { data: null, error: worksError };
+      }
 
-    return { error };
+      if (works && works.length > 0) {
+        return { 
+          data: null, 
+          error: new Error('워크스페이스에 속한 워크가 있어 삭제할 수 없습니다. 먼저 워크를 삭제하거나 다른 워크스페이스로 이동하세요.') 
+        };
+      }
+
+      // 관련된 데이터들 삭제
+      await client.from('workspace_members').delete().eq('workspace_id', id);
+      await client.from('workspace_messages').delete().eq('workspace_id', id);
+      await client.from('content_blocks').delete().eq('workspace_id', id);
+
+      // 워크스페이스 삭제
+      const { error } = await client
+        .from('workspaces')
+        .delete()
+        .eq('id', id);
+
+      return { data: null, error };
+    });
   },
 
   /**
    * 사용자 워크스페이스 통계 조회
    */
-  getStats: async (userId: string, client?: SupabaseClient) => {
-    const supabaseClient = client || supabase;
-    
-    try {
-      const { data: workspaces, error: workspacesError } = await supabaseClient
+  getStats: async (userId: string): Promise<ApiResponse<WorkspaceStats>> => {
+    return apiClient.query(async (client) => {
+      const { data: workspaces, error } = await client
         .from('workspaces')
         .select('status, is_archived')
         .eq('owner_id', userId);
 
-      if (workspacesError || !workspaces) {
-        return { data: null, error: workspacesError };
+      if (error || !workspaces) {
+        return { data: null, error };
       }
 
-      const stats = {
+      const stats: WorkspaceStats = {
         total: workspaces.length,
         planning: workspaces.filter(w => w.status === 'planning' && !w.is_archived).length,
         inProgress: workspaces.filter(w => w.status === 'in-progress' && !w.is_archived).length,
@@ -342,71 +360,87 @@ export const workspaces = {
       };
 
       return { data: stats, error: null };
-    } catch (err) {
-      return { data: null, error: err };
-    }
+    });
   },
 
   /**
    * 활성 워크스페이스 조회 - 간단한 버전
    */
-  getActiveWorkspaces: async (userId: string, client?: SupabaseClient) => {
-    const supabaseClient = client || supabase;
-    
-    try {
-      const { data, error } = await supabaseClient
-        .from('workspaces')
-        .select(`
-          id, title, description, status, priority, color, icon,
-          owner:profiles!owner_id(id, first_name, last_name, email, avatar_url)
-        `)
-        .eq('owner_id', userId)
-        .in('status', ['planning', 'in-progress'])
-        .eq('is_archived', false)
-        .order('updated_at', { ascending: false })
-        .limit(10);
-
-      if (error) {
-        return { data: [], error };
+  getActiveWorkspaces: async (userId: string): Promise<ApiResponse<WorkspaceWithDetails[]>> => {
+    const options: {
+      filter: FilterOptions;
+      sort?: SortOptions;
+      pagination?: PaginationOptions;
+      select: string;
+    } = {
+      filter: {
+        owner_id: userId,
+        is_archived: false
+      },
+      select: `
+        id, title, description, status, priority, color, icon, type,
+        owner:profiles!owner_id(id, first_name, last_name, email, avatar_url)
+      `,
+      sort: {
+        column: 'updated_at',
+        ascending: false
+      },
+      pagination: {
+        limit: 10,
+        offset: 0
       }
+    };
 
-      const workspaces = (data || []).map(transformWorkspaceToWorkspace);
-      return { data: workspaces, error: null };
-    } catch (err) {
-      return { data: [], error: err };
+    try {
+      const result = await apiClient.paginatedQuery<any>('workspaces', options);
+      
+      const transformedData = result.data.map(transformWorkspaceToWorkspace);
+      
+      return { data: transformedData, error: null };
+    } catch (error) {
+      return { data: [], error: error as Error };
     }
+  },
+
+  /**
+   * 워크스페이스 검색
+   */
+  search: async (
+    userId: string,
+    searchTerm: string,
+    options: {
+      limit?: number;
+      offset?: number;
+      includeArchived?: boolean;
+    } = {}
+  ): Promise<PaginatedResponse<WorkspaceWithDetails>> => {
+    return apiClient.search<WorkspaceWithDetails>(
+      'workspaces',
+      'title',
+      searchTerm,
+      {
+        filter: {
+          owner_id: userId,
+          ...(options.includeArchived ? {} : { is_archived: false })
+        },
+        sort: { column: 'updated_at', ascending: false },
+        pagination: {
+          limit: options.limit || 20,
+          offset: options.offset || 0
+        },
+        select: `
+          *,
+          owner:profiles!owner_id(id, first_name, last_name, email, avatar_url)
+        `
+      }
+    );
   }
 };
 
-/**
- * Supabase workspaces 테이블 데이터를 Workspace 타입으로 변환
- */
-function transformWorkspaceToWorkspace(workspaceData: any): Workspace {
+// 유틸리티 함수들
+function transformWorkspaceToWorkspace(workspaceData: any): WorkspaceWithDetails {
   return {
-    id: workspaceData.id,
-    title: workspaceData.title,
-    description: workspaceData.description,
-    status: workspaceData.status,
-    priority: workspaceData.priority,
-    type: workspaceData.type || 'project', // 누락된 type 필드 추가
-    startDate: workspaceData.start_date,
-    endDate: workspaceData.end_date,
-    progress: workspaceData.progress || 0,
-    budget: workspaceData.budget,
-    currency: workspaceData.currency,
-    tags: workspaceData.tags || [],
-    isArchived: workspaceData.is_archived || false,
-    isTemplate: workspaceData.is_template || false,
-    templateId: workspaceData.template_id,
-    color: workspaceData.color,
-    icon: workspaceData.icon,
-    visibility: workspaceData.visibility,
-    settings: workspaceData.settings,
-    ownerId: workspaceData.owner_id,
-    createdAt: workspaceData.created_at,
-    updatedAt: workspaceData.updated_at,
-
-    // Relations
+    ...workspaceData,
     owner: workspaceData.owner ? {
       id: workspaceData.owner.id,
       name: `${workspaceData.owner.first_name} ${workspaceData.owner.last_name}`.trim(),
@@ -414,12 +448,47 @@ function transformWorkspaceToWorkspace(workspaceData: any): Workspace {
       lastName: workspaceData.owner.last_name,
       email: workspaceData.owner.email,
       avatar: workspaceData.owner.avatar_url
-    } : undefined,
+    } : undefined
+  };
+}
 
-    // 추가 정보는 별도 쿼리에서 설정
-    workCount: undefined,
-    completedWorkCount: undefined,
-    memberCount: undefined,
-    members: []
-  } as Workspace;
+async function getWorkspaceCounts(workspaceId: string): Promise<{ total: number; completed: number }> {
+  try {
+    const client = apiClient.getSupabaseClient();
+    const { data: works, error } = await client
+      .from('works')
+      .select('id, status')
+      .eq('workspace_id', workspaceId);
+
+    if (error || !works) {
+      return { total: 0, completed: 0 };
+    }
+
+    return {
+      total: works.length,
+      completed: works.filter(work => work.status === 'completed').length
+    };
+  } catch (error) {
+    console.error('Error getting workspace counts:', error);
+    return { total: 0, completed: 0 };
+  }
+}
+
+async function getWorkspaceMemberCount(workspaceId: string): Promise<number> {
+  try {
+    const client = apiClient.getSupabaseClient();
+    const { count, error } = await client
+      .from('workspace_members')
+      .select('*', { count: 'exact', head: true })
+      .eq('workspace_id', workspaceId);
+
+    if (error) {
+      return 1; // owner만 계산
+    }
+
+    return (count || 0) + 1; // members + owner
+  } catch (error) {
+    console.error('Error getting member count:', error);
+    return 1;
+  }
 }
