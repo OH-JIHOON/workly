@@ -6,8 +6,10 @@ import { cookies } from 'next/headers';
 // GET /api/works/[id]/subworks - 하위 워크 조회
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
+  
   try {
     const cookieStore = await cookies();
     const supabase = createServerClient(
@@ -30,8 +32,7 @@ export async function GET(
     if (authError || !user) {
       return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
     }
-
-    const { data, error } = await works.getSubworks(params.id);
+    const { data, error } = await works.getSubworks(id);
 
     if (error) {
       return NextResponse.json({ error: (error as any)?.message || 'Unknown error' }, { status: 500 });
@@ -40,13 +41,13 @@ export async function GET(
     return NextResponse.json({ 
       data,
       meta: {
-        parentId: params.id,
+        parentId: id,
         count: data.length
       }
     });
 
   } catch (error) {
-    console.error(`GET /api/works/${params.id}/subworks error:`, error);
+    console.error(`GET /api/works/${id}/subworks error:`, error);
     return NextResponse.json(
       { error: '하위 워크 조회 중 오류가 발생했습니다.' },
       { status: 500 }

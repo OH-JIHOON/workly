@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useAuth } from '@/lib/stores/auth.store';
 
 export default function AuthTestPage() {
-  const { user, session, isAuthenticated, getClaims, signInWithGoogle, signOut } = useAuth();
+  const { user, session, isAuthenticated, signInWithGoogle, signOut } = useAuth();
   const [testResults, setTestResults] = useState<{ [key: string]: any }>({});
   const [isRunningTests, setIsRunningTests] = useState(false);
 
@@ -49,8 +49,11 @@ export default function AuthTestPage() {
     setIsRunningTests(true);
     setTestResults({});
 
-    await runTest('getClaims API 호출', async () => {
-      return await getClaims();
+    await runTest('사용자 메타데이터 확인', async () => {
+      return {
+        userMetadata: user?.user_metadata,
+        appMetadata: user?.app_metadata
+      };
     });
 
     await runTest('현재 세션 상태', async () => {
@@ -59,7 +62,7 @@ export default function AuthTestPage() {
         hasSession: !!session,
         isAuthenticated,
         userEmail: user?.email,
-        userRole: user?.role
+        userId: user?.id
       };
     });
 
@@ -79,11 +82,7 @@ export default function AuthTestPage() {
   const handleLogin = async () => {
     try {
       console.log('🔑 로그인 시도');
-      const result = await signInWithGoogle(`${window.location.origin}/auth/callback`);
-      if (result.error) {
-        console.error('로그인 오류:', result.error);
-        alert(`로그인 실패: ${result.error}`);
-      }
+      await signInWithGoogle();
     } catch (error) {
       console.error('로그인 예외:', error);
       alert('로그인 중 오류가 발생했습니다');
@@ -100,13 +99,16 @@ export default function AuthTestPage() {
     }
   };
 
-  const handleGetClaims = async () => {
+  const handleGetMetadata = async () => {
     try {
-      const claims = await getClaims();
-      alert(`Claims: ${JSON.stringify(claims, null, 2)}`);
+      const metadata = {
+        userMetadata: user?.user_metadata,
+        appMetadata: user?.app_metadata
+      };
+      alert(`사용자 메타데이터: ${JSON.stringify(metadata, null, 2)}`);
     } catch (error) {
-      console.error('getClaims 오류:', error);
-      alert('getClaims 중 오류가 발생했습니다');
+      console.error('메타데이터 조회 오류:', error);
+      alert('메타데이터 조회 중 오류가 발생했습니다');
     }
   };
 
@@ -134,8 +136,7 @@ export default function AuthTestPage() {
                   <p className="text-sm text-gray-600">사용자 정보:</p>
                   <p className="font-semibold text-blue-600">{user.email}</p>
                   <p className="text-sm text-gray-500">
-                    역할: {user.role || 'member'} 
-                    {user.admin_role && ` (관리자: ${user.admin_role})`}
+                    ID: {user.id}
                   </p>
                 </div>
               )}
@@ -169,10 +170,10 @@ export default function AuthTestPage() {
                   🚪 로그아웃
                 </button>
                 <button
-                  onClick={handleGetClaims}
+                  onClick={handleGetMetadata}
                   className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 font-semibold"
                 >
-                  📋 getClaims 호출
+                  📋 메타데이터 조회
                 </button>
               </>
             )}
@@ -235,7 +236,7 @@ export default function AuthTestPage() {
               📋 단순한 Supabase 인증 시스템
             </h3>
             <div className="text-blue-700 space-y-2">
-              <p>• supabase.auth.getClaims() API 사용</p>
+              <p>• 기본 Supabase 사용자 메타데이터 활용</p>
               <p>• 기본 Supabase 인증과 세션 관리</p>
               <p>• 복잡한 비대칭 암호화 로직 제거</p>
               <p>• 단순하고 직관적인 인증 플로우</p>

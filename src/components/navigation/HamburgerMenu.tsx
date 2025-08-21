@@ -139,9 +139,9 @@ export default function HamburgerMenu({ className = '' }: HamburgerMenuProps) {
               <div className="p-4 border-b border-gray-100">
                 <div className="flex items-center space-x-3">
                   <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                    {user.avatar_url ? (
+                    {user.user_metadata?.avatar_url ? (
                       <img 
-                        src={user.avatar_url} 
+                        src={user.user_metadata.avatar_url} 
                         alt="프로필" 
                         className="w-10 h-10 rounded-full object-cover"
                       />
@@ -151,7 +151,7 @@ export default function HamburgerMenu({ className = '' }: HamburgerMenuProps) {
                   </div>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-gray-900 truncate">
-                      {user.first_name} {user.last_name}
+                      {user.user_metadata?.full_name || user.user_metadata?.name || user.email}
                     </p>
                     <p className="text-sm text-gray-500 truncate">
                       {user.email}

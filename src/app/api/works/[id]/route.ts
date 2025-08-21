@@ -8,8 +8,10 @@ import { WorkStatus } from '@/types/work.types';
 // GET /api/works/[id] - 단일 워크 조회
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
+  
   try {
     const cookieStore = await cookies();
     const supabase = createServerClient(
@@ -43,13 +45,14 @@ export async function GET(
       }, { status: 401 });
     }
 
-    console.log(`워크 조회 요청: ID=${params.id}, User=${user.id}`);
+    const { id } = await params;
+    console.log(`워크 조회 요청: ID=${id}, User=${user.id}`);
 
     // 먼저 기본 워크 데이터만 조회 (RLS 우회)
     const { data: workData, error: workError } = await supabase
       .from('works')
       .select('*')
-      .eq('id', params.id)
+      .eq('id', id)
       .single();
 
     if (workError) {
@@ -61,9 +64,9 @@ export async function GET(
     }
 
     if (!workData) {
-      console.warn(`워크를 찾을 수 없음: ID=${params.id}`);
+      console.warn(`워크를 찾을 수 없음: ID=${id}`);
       return NextResponse.json({ 
-        error: `워크를 찾을 수 없습니다. (ID: ${params.id})` 
+        error: `워크를 찾을 수 없습니다. (ID: ${id})` 
       }, { status: 404 });
     }
 
@@ -76,7 +79,7 @@ export async function GET(
     }
 
     // 권한 확인이 완료되면 works.get을 사용해서 전체 데이터 조회
-    const { data, error } = await works.get(params.id, supabase);
+    const { data, error } = await works.get(id, supabase);
 
     console.log('works.get 결과:', { 
       hasData: !!data, 
@@ -95,9 +98,9 @@ export async function GET(
     }
 
     if (!data) {
-      console.warn(`워크 상세 데이터를 찾을 수 없음: ID=${params.id}`);
+      console.warn(`워크 상세 데이터를 찾을 수 없음: ID=${id}`);
       return NextResponse.json({ 
-        error: `워크 상세 데이터를 찾을 수 없습니다. (ID: ${params.id})` 
+        error: `워크 상세 데이터를 찾을 수 없습니다. (ID: ${id})` 
       }, { status: 404 });
     }
 
@@ -105,7 +108,7 @@ export async function GET(
     return NextResponse.json({ data });
 
   } catch (error) {
-    console.error(`GET /api/works/${params.id} error:`, error);
+    console.error(`GET /api/works/${id} error:`, error);
     return NextResponse.json(
       { error: '워크 조회 중 오류가 발생했습니다.' },
       { status: 500 }
@@ -116,8 +119,10 @@ export async function GET(
 // PUT /api/works/[id] - 워크 업데이트
 export async function PUT(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
+  
   try {
     const cookieStore = await cookies();
     const supabase = createServerClient(
@@ -148,7 +153,7 @@ export async function PUT(
     const { data: workData, error: workError } = await supabase
       .from('works')
       .select('assignee_id, reporter_id')
-      .eq('id', params.id)
+      .eq('id', id)
       .single();
 
     if (workError || !workData) {
@@ -160,7 +165,7 @@ export async function PUT(
       return NextResponse.json({ error: '이 워크를 수정할 권한이 없습니다.' }, { status: 403 });
     }
 
-    const { data, error } = await works.update(params.id, body, supabase);
+    const { data, error } = await works.update(id, body, supabase);
 
     if (error) {
       return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 });
@@ -173,7 +178,7 @@ export async function PUT(
     return NextResponse.json({ data });
 
   } catch (error) {
-    console.error(`PUT /api/works/${params.id} error:`, error);
+    console.error(`PUT /api/works/${id} error:`, error);
     return NextResponse.json(
       { error: '워크 업데이트 중 오류가 발생했습니다.' },
       { status: 500 }
@@ -184,8 +189,10 @@ export async function PUT(
 // PATCH /api/works/[id] - 워크 상태 변경
 export async function PATCH(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
+  
   try {
     const cookieStore = await cookies();
     const supabase = createServerClient(
@@ -220,7 +227,7 @@ export async function PATCH(
     const { data: workData, error: workError } = await supabase
       .from('works')
       .select('assignee_id, reporter_id')
-      .eq('id', params.id)
+      .eq('id', id)
       .single();
 
     if (workError || !workData) {
@@ -232,7 +239,7 @@ export async function PATCH(
       return NextResponse.json({ error: '이 워크를 수정할 권한이 없습니다.' }, { status: 403 });
     }
 
-    const { data, error } = await works.updateStatus(params.id, status as WorkStatus, supabase);
+    const { data, error } = await works.updateStatus(id, status as WorkStatus, supabase);
 
     if (error) {
       console.error('updateStatus error:', error);
@@ -246,7 +253,7 @@ export async function PATCH(
     return NextResponse.json({ data });
 
   } catch (error) {
-    console.error(`PATCH /api/works/${params.id} error:`, error);
+    console.error(`PATCH /api/works/${id} error:`, error);
     return NextResponse.json(
       { error: '워크 상태 변경 중 오류가 발생했습니다.' },
       { status: 500 }
@@ -257,8 +264,10 @@ export async function PATCH(
 // DELETE /api/works/[id] - 워크 삭제
 export async function DELETE(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
+  
   try {
     const cookieStore = await cookies();
     const supabase = createServerClient(
@@ -281,12 +290,12 @@ export async function DELETE(
     if (authError || !user) {
       return NextResponse.json({ error: '인증이 필요합니다.' }, { status: 401 });
     }
-
+    
     // 권한 확인을 위해 먼저 워크 조회
     const { data: workData, error: workError } = await supabase
       .from('works')
       .select('assignee_id, reporter_id')
-      .eq('id', params.id)
+      .eq('id', id)
       .single();
 
     if (workError || !workData) {
@@ -298,7 +307,7 @@ export async function DELETE(
       return NextResponse.json({ error: '워크를 삭제할 권한이 없습니다. 보고자만 삭제할 수 있습니다.' }, { status: 403 });
     }
 
-    const { error } = await works.delete(params.id, supabase);
+    const { error } = await works.delete(id, supabase);
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
@@ -307,7 +316,7 @@ export async function DELETE(
     return NextResponse.json({ message: '워크가 삭제되었습니다.' });
 
   } catch (error) {
-    console.error(`DELETE /api/works/${params.id} error:`, error);
+    console.error(`DELETE /api/works/${id} error:`, error);
     return NextResponse.json(
       { error: '워크 삭제 중 오류가 발생했습니다.' },
       { status: 500 }

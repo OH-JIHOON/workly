@@ -10,16 +10,17 @@ import { WorkDetailPage } from '@/components/works';
  */
 
 interface WorkDetailPageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
 // 서버 컴포넌트로 메타데이터 생성
 export async function generateMetadata({ params }: WorkDetailPageProps) {
   // 워크 데이터를 가져와서 메타데이터 생성
+  const { id } = await params;
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/works/${params.id}`, {
+    const response = await fetch(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/works/${id}`, {
       cache: 'no-store' // 최신 데이터 보장
     });
     
@@ -41,6 +42,7 @@ export async function generateMetadata({ params }: WorkDetailPageProps) {
 }
 
 // 서버 컴포넌트에서 클라이언트 컴포넌트를 렌더링
-export default function WorkDetail({ params }: WorkDetailPageProps) {
-  return <WorkDetailPage workId={params.id} />;
+export default async function WorkDetail({ params }: WorkDetailPageProps) {
+  const { id } = await params;
+  return <WorkDetailPage workId={id} />;
 }

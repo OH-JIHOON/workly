@@ -3,7 +3,7 @@ import { works } from '@/lib/api/works.api';
 import { createClient } from '@/lib/supabase/server';
 
 // GET /api/works/stats - 사용자 워크 통계 조회
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   try {
     console.log('🔍 API /works/stats 호출됨');
     

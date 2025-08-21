@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   try {
     const supabase = await createClient()
     const { data: { session }, error } = await supabase.auth.getSession()
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
       authenticated: true,
       user: session.user
     })
-  } catch (error) {
+  } catch (_error) {
     return NextResponse.json({ 
       authenticated: false, 
       error: 'Internal server error' 
@@ -44,7 +44,7 @@ export async function POST(request: NextRequest) {
       user: session.user,
       action: body.action || 'verify'
     })
-  } catch (error) {
+  } catch (_error) {
     return NextResponse.json({ 
       authenticated: false, 
       error: 'Internal server error' 

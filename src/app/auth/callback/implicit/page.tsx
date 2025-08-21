@@ -12,7 +12,7 @@ import { useAuth } from '@/lib/stores/auth.store';
 
 export default function ImplicitCallbackPage() {
   const router = useRouter();
-  const { initialize } = useAuth();
+  const { init } = useAuth();
   const [status, setStatus] = useState<'processing' | 'success' | 'error'>('processing');
   const [error, setError] = useState<string | null>(null);
 
@@ -102,7 +102,7 @@ export default function ImplicitCallbackPage() {
           console.log('✅ 세션 설정 성공');
 
           // 인증 상태 초기화
-          await initialize();
+          init();
           
           setStatus('success');
           
@@ -136,7 +136,7 @@ export default function ImplicitCallbackPage() {
     if (typeof window !== 'undefined') {
       handleImplicitFlow();
     }
-  }, [router, initialize]);
+  }, [router, init]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center px-4">
