@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { FolderIcon, CalendarIcon, UsersIcon, ChartBarIcon } from '@heroicons/react/24/outline';
 import type { Workspace, WorkspaceStatus } from '@/types/workspace.types';
+import { getWorkspaceTypeTheme, getWorkspaceTypeIcon } from './WorkspaceTypeSelector';
 
 interface WorkspaceCardProps {
   workspace: Workspace;
@@ -24,26 +25,36 @@ export function WorkspaceCard({ workspace, onStatusChange, onDelete, onClick, is
 
   const progress = getProgress();
 
-  // 원형 진행률 컴포넌트
+  // 워크스페이스 타입별 원형 진행률 컴포넌트
   const CircularProgress = ({ percentage }: { percentage: number }) => {
     const strokeWidth = 2;
-    const radius = 12;
+    const radius = 14; // 약간 크게
     const circumference = 2 * Math.PI * radius;
     const strokeDasharray = circumference;
     const strokeDashoffset = circumference - (percentage / 100) * circumference;
 
+    // 타입별 진행률 색상
+    const getProgressColor = () => {
+      if (percentage === 100) return '#10b981' // 완료시 초록색
+      if (percentage >= 75) return typeTheme.color.includes('slate') ? '#475569' : 
+                             typeTheme.color.includes('blue') ? '#2563eb' :
+                             typeTheme.color.includes('amber') ? '#d97706' : '#059669'
+      if (percentage >= 50) return '#6b7280'
+      return '#9ca3af'
+    }
+
     return (
-      <div className="relative w-8 h-8 flex-shrink-0">
+      <div className="relative w-10 h-10 flex-shrink-0">
         <svg
-          className="w-8 h-8 transform -rotate-90"
-          width="32"
-          height="32"
-          viewBox="0 0 32 32"
+          className="w-10 h-10 transform -rotate-90"
+          width="40"
+          height="40"
+          viewBox="0 0 40 40"
         >
           {/* 배경 원 */}
           <circle
-            cx="16"
-            cy="16"
+            cx="20"
+            cy="20"
             r={radius}
             stroke="#f3f4f6"
             strokeWidth={strokeWidth}
@@ -51,21 +62,24 @@ export function WorkspaceCard({ workspace, onStatusChange, onDelete, onClick, is
           />
           {/* 진행률 원 */}
           <circle
-            cx="16"
-            cy="16"
+            cx="20"
+            cy="20"
             r={radius}
-            stroke="#374151"
+            stroke={getProgressColor()}
             strokeWidth={strokeWidth}
             fill="none"
             strokeLinecap="round"
             strokeDasharray={strokeDasharray}
             strokeDashoffset={strokeDashoffset}
-            className="transition-all duration-300"
+            className="transition-all duration-500 ease-out"
           />
         </svg>
         <div className="absolute inset-0 flex items-center justify-center">
-          <span className="text-[10px] font-medium text-gray-600">
-            {percentage}
+          <span className={`
+            text-xs font-semibold transition-colors duration-200
+            ${percentage === 100 ? 'text-emerald-600' : typeTheme.color}
+          `}>
+            {percentage}%
           </span>
         </div>
       </div>
@@ -115,47 +129,88 @@ export function WorkspaceCard({ workspace, onStatusChange, onDelete, onClick, is
   };
 
   const dueDateInfo = getDueDateInfo(workspace.endDate);
+  const typeTheme = getWorkspaceTypeTheme(workspace.type);
 
   return (
     <div
       className={`
-        bg-white border border-gray-100 rounded-lg transition-all duration-200
-        ${onClick ? 'cursor-pointer hover:border-gray-200 hover:shadow-sm' : ''}
+        bg-white border-2 rounded-xl transition-all duration-300 ease-out
+        transform hover:scale-[1.02] active:scale-[0.98]
+        ${onClick ? 'cursor-pointer hover:shadow-lg' : ''}
         ${workspace.status === 'completed' ? 'opacity-60' : ''}
         ${isUpdating ? 'opacity-75' : ''}
+        ${isHovered ? `${typeTheme.borderColor.replace('hover:', '')} shadow-lg` : 'border-gray-100 hover:border-gray-200'}
       `}
       onClick={() => onClick?.(workspace)}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
     >
+      {/* 워크스페이스 타입 색상 스트라이프 */}
+      <div className={`h-1 ${typeTheme.bgColor} rounded-t-xl`} />
+      
       <div className="p-4">
         <div className="flex items-start gap-3">
-          {/* 워크스페이스 아이콘 */}
+          {/* 워크스페이스 타입별 아이콘 */}
           <div className="flex-shrink-0">
-            <div className="w-8 h-8 rounded bg-gray-100 flex items-center justify-center">
-              <FolderIcon className="w-4 h-4 text-gray-600" />
+            <div className={`
+              w-10 h-10 rounded-lg flex items-center justify-center
+              transition-all duration-200
+              ${isHovered ? typeTheme.bgColor : 'bg-gray-50'}
+              ${isHovered ? typeTheme.color : 'text-gray-600'}
+            `}>
+              {getWorkspaceTypeIcon(workspace.type, 'w-5 h-5')}
             </div>
           </div>
 
           {/* 메인 콘텐츠 */}
           <div className="flex-1 min-w-0">
-            <div className="flex items-center justify-between mb-1">
-              <h3 className="text-sm font-medium text-gray-900 truncate">
-                {workspace.title}
-              </h3>
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex-1 min-w-0">
+                <h3 className="text-base font-semibold text-gray-900 truncate mb-1">
+                  {workspace.title}
+                </h3>
+                {/* 워크스페이스 타입 뱃지 */}
+                <div className="flex items-center gap-2">
+                  <span className={`
+                    inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium
+                    ${typeTheme.bgColor} ${typeTheme.color}
+                  `}>
+                    {getWorkspaceTypeIcon(workspace.type, 'w-3 h-3')}
+                    {typeTheme.title}
+                  </span>
+                </div>
+              </div>
               
               {/* 원형 진행률 */}
               <CircularProgress percentage={progress} />
             </div>
             
-            <div className="flex items-center text-xs text-gray-500">
+            <div className="flex items-center justify-between text-xs text-gray-500">
               <div className="flex items-center gap-3">
                 {workspace.workCount !== undefined && (
-                  <span>{workspace.workCount}개 워크</span>
+                  <span className="flex items-center gap-1">
+                    <ChartBarIcon className="w-3 h-3" />
+                    {workspace.workCount}개 워크
+                  </span>
                 )}
                 
-                {dueDateInfo && (
-                  <span>{dueDateInfo.label}</span>
+                {workspace.memberCount !== undefined && (
+                  <span className="flex items-center gap-1">
+                    <UsersIcon className="w-3 h-3" />
+                    {workspace.memberCount}명
+                  </span>
                 )}
               </div>
+              
+              {dueDateInfo && (
+                <span className={`
+                  flex items-center gap-1 px-2 py-1 rounded-md
+                  ${dueDateInfo.isUrgent ? 'bg-red-50 text-red-600' : 'bg-gray-50 text-gray-600'}
+                `}>
+                  <CalendarIcon className="w-3 h-3" />
+                  {dueDateInfo.label}
+                </span>
+              )}
             </div>
           </div>
         </div>
