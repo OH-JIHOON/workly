@@ -1,33 +1,34 @@
-'use client';
-
-import { useEffect } from 'react';
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
-import ConditionalLayout from '@/components/layout/ConditionalLayout'
-import TrustedTypesScript from '@/components/TrustedTypesScript'
-import { useAuth } from '@/lib/stores/auth.store';
+import { AuthInitializer } from '@/components/auth/AuthInitializer'
+import { UnifiedLayout } from '@/components/navigation'
 
 const inter = Inter({ subsets: ['latin'] })
+
+export const metadata: Metadata = {
+  title: 'Workly',
+  description: 'Work Simply — 직관적인 업무 관리 도구',
+}
 
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  useEffect(() => {
-    useAuth.getState().init();
-  }, []);
-
   return (
     <html lang="ko">
-      <head>
-        <TrustedTypesScript />
-      </head>
-      <body className={inter.className} suppressHydrationWarning={true}>
-        <ConditionalLayout>
+      <body className={inter.className}>
+        <AuthInitializer />
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 z-[100] bg-blue-600 text-white px-4 py-2 rounded-md text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+        >
+          주요 콘텐츠로 바로 가기
+        </a>
+        <UnifiedLayout>
           {children}
-        </ConditionalLayout>
+        </UnifiedLayout>
       </body>
     </html>
   )

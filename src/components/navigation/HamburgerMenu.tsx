@@ -28,7 +28,6 @@ export default function HamburgerMenu({ className = '' }: HamburgerMenuProps) {
     setMounted(true)
   }, [])
 
-  // 바깥 클릭/터치 시 메뉴 닫기
   useEffect(() => {
     function handleClickOutside(event: MouseEvent | TouchEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
@@ -37,7 +36,6 @@ export default function HamburgerMenu({ className = '' }: HamburgerMenuProps) {
     }
 
     if (isOpen) {
-      // 약간의 지연 후 이벤트 리스너 등록 (메뉴 열림과 동시에 닫히는 것 방지)
       const timer = setTimeout(() => {
         document.addEventListener('mousedown', handleClickOutside)
         document.addEventListener('touchstart', handleClickOutside)
@@ -51,11 +49,21 @@ export default function HamburgerMenu({ className = '' }: HamburgerMenuProps) {
     }
   }, [isOpen])
 
+  const closeMenu = () => {
+    setIsOpen(false)
+  }
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === 'Escape') {
+      closeMenu()
+    }
+  }
+
   const handleLogout = async () => {
     if (confirm('로그아웃 하시겠습니까?')) {
       try {
         await signOut()
-        setIsOpen(false)
+        closeMenu()
         router.push('/auth/login')
       } catch (error) {
         console.error('로그아웃 오류:', error)
@@ -68,7 +76,7 @@ export default function HamburgerMenu({ className = '' }: HamburgerMenuProps) {
       label: '설정',
       icon: Cog6ToothIcon,
       onClick: () => {
-        setIsOpen(false)
+        closeMenu()
         router.push('/settings')
       }
     }
@@ -78,19 +86,16 @@ export default function HamburgerMenu({ className = '' }: HamburgerMenuProps) {
     if (!buttonRef.current || !mounted) return { top: 0, left: 0, transform: '' }
     
     const buttonRect = buttonRef.current.getBoundingClientRect()
-    const viewportHeight = window.innerHeight
     const viewportWidth = window.innerWidth
     
-    // 데스크톱: 버튼 우측 상단 모서리가 메뉴 좌측 하단 모서리와 만남
     if (viewportWidth >= 768) {
       return {
         top: buttonRect.top,
         left: buttonRect.right,
-        transform: 'translateY(-100%)' // 메뉴를 위로 올려서 하단이 버튼 상단과 맞춤
+        transform: 'translateY(-100%)'
       }
     }
     
-    // 모바일에서는 버튼 아래쪽에 표시
     return {
       top: buttonRect.bottom + 8,
       left: Math.max(8, buttonRect.left),
@@ -102,31 +107,32 @@ export default function HamburgerMenu({ className = '' }: HamburgerMenuProps) {
 
   return (
     <>
-      {/* 햄버거 버튼 */}
       <button
         ref={buttonRef}
         onClick={() => setIsOpen(!isOpen)}
         className={`w-12 h-12 flex items-center justify-center text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-colors ${className}`}
-        aria-label="메뉴 열기"
+        aria-label={isOpen ? "메뉴 닫기" : "메뉴 열기"}
+        aria-expanded={isOpen}
       >
         {isOpen ? (
-          <XMarkIcon className="w-6 h-6" />
+          <XMarkIcon className="w-6 h-6" aria-hidden="true" />
         ) : (
-          <Bars3Icon className="w-6 h-6" />
+          <Bars3Icon className="w-6 h-6" aria-hidden="true" />
         )}
       </button>
 
-      {/* Portal로 렌더링되는 메뉴 */}
       {mounted && isOpen && createPortal(
         <div ref={menuRef}>
-          {/* 배경 오버레이 (모바일용) */}
           <div 
             className="fixed inset-0 z-[9999] bg-black bg-opacity-25 md:hidden" 
-            onClick={() => setIsOpen(false)}
+            onClick={closeMenu}
+            aria-hidden="true"
           />
           
-          {/* 메뉴 패널 */}
           <div 
+            id="hamburger-menu"
+            role="menu"
+            onKeyDown={handleKeyDown}
             className="fixed w-64 bg-white rounded-lg shadow-lg border z-[10000] max-w-[calc(100vw-2rem)]"
             style={{
               top: `${menuPosition.top}px`,
@@ -134,7 +140,6 @@ export default function HamburgerMenu({ className = '' }: HamburgerMenuProps) {
               transform: menuPosition.transform,
             }}
           >
-            {/* 사용자 정보 */}
             {isAuthenticated && user && (
               <div className="p-4 border-b border-gray-100">
                 <div className="flex items-center space-x-3">
@@ -161,40 +166,41 @@ export default function HamburgerMenu({ className = '' }: HamburgerMenuProps) {
               </div>
             )}
 
-            {/* 메뉴 항목들 */}
-            <div className="py-2">
+            <div className="py-2" role="none">
               {menuItems.map((item, index) => {
                 const Icon = item.icon
                 return (
                   <button
                     key={index}
                     onClick={item.onClick}
-                    className="w-full flex items-center px-4 py-3 text-left text-gray-700 hover:bg-gray-50 transition-colors"
+                    role="menuitem"
+                    className="w-full flex items-center px-4 py-3 text-left text-gray-700 hover:bg-gray-50 focus:bg-gray-50 transition-colors"
                   >
-                    <Icon className="w-5 h-5 text-gray-400 mr-3" />
+                    <Icon className="w-5 h-5 text-gray-400 mr-3" aria-hidden="true" />
                     <span className="text-sm font-medium">{item.label}</span>
                   </button>
                 )
               })}
 
-              {/* 로그인/로그아웃 */}
               {isAuthenticated ? (
                 <button
                   onClick={handleLogout}
-                  className="w-full flex items-center px-4 py-3 text-left text-red-600 hover:bg-red-50 transition-colors border-t border-gray-100 mt-2"
+                  role="menuitem"
+                  className="w-full flex items-center px-4 py-3 text-left text-red-600 hover:bg-red-50 focus:bg-red-50 transition-colors border-t border-gray-100 mt-2"
                 >
-                  <ArrowRightOnRectangleIcon className="w-5 h-5 text-red-500 mr-3" />
+                  <ArrowRightOnRectangleIcon className="w-5 h-5 text-red-500 mr-3" aria-hidden="true" />
                   <span className="text-sm font-medium">로그아웃</span>
                 </button>
               ) : (
                 <button
                   onClick={() => {
-                    setIsOpen(false)
+                    closeMenu()
                     router.push('/auth/login')
                   }}
-                  className="w-full flex items-center px-4 py-3 text-left text-blue-600 hover:bg-blue-50 transition-colors border-t border-gray-100 mt-2"
+                  role="menuitem"
+                  className="w-full flex items-center px-4 py-3 text-left text-blue-600 hover:bg-blue-50 focus:bg-blue-50 transition-colors border-t border-gray-100 mt-2"
                 >
-                  <ArrowRightOnRectangleIcon className="w-5 h-5 text-blue-500 mr-3" />
+                  <ArrowRightOnRectangleIcon className="w-5 h-5 text-blue-500 mr-3" aria-hidden="true" />
                   <span className="text-sm font-medium">로그인</span>
                 </button>
               )}

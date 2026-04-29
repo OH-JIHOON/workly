@@ -100,17 +100,27 @@ export function WorkspaceList({
 
   // 워크스페이스 목록 렌더링
   return (
-    <div className={`space-y-3 ${className}`}>
-      {workspaces.map((workspace) => (
-        <WorkspaceCard
-          key={workspace.id}
-          workspace={workspace}
-          onStatusChange={handleStatusChange}
-          onDelete={handleDelete}
-          onClick={handleWorkspaceClick}
-          isUpdating={updateLoading}
-        />
-      ))}
-    </div>
+    <section 
+      role="region" 
+      aria-label="워크스페이스 목록"
+      className={className}
+    >
+      <ul 
+        role="list"
+        className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4"
+      >
+        {workspaces.map((workspace) => (
+          <li key={workspace.id} role="listitem">
+            <WorkspaceCard
+              workspace={workspace}
+              onStatusChange={handleStatusChange}
+              onDelete={handleDelete}
+              onClick={handleWorkspaceClick}
+              isUpdating={updateLoading}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

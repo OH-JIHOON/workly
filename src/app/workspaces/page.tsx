@@ -24,6 +24,11 @@ function WorkspacesPageContent() {
     init()
   }, [init])
 
+  // 페이지 제목 설정 - 접근성을 위한 동적 제목 업데이트
+  useEffect(() => {
+    document.title = 'Workspaces - 워클리'
+  }, [])
+
   // 로그인 상태 확인 및 데이터 로딩
   useEffect(() => {
     if (isAuthenticated) {
@@ -53,12 +58,7 @@ function WorkspacesPageContent() {
         sortOrder: 'DESC'
       })
       
-      if (result.error) {
-        setError('워크스페이스를 불러오는 중 오류가 발생했습니다.')
-        console.error('워크스페이스 로딩 오류:', result.error)
-      } else {
-        setWorkspaces(result.data || [])
-      }
+      setWorkspaces((result.data as any) || [])
       
       setIsLoading(false)
     } catch (err) {
@@ -83,7 +83,7 @@ function WorkspacesPageContent() {
         // 상태가 변경된 워크스페이스 업데이트
         setWorkspaces(prev => 
           prev.map(workspace => 
-            workspace.id === id ? result.data! : workspace
+            workspace.id === id ? (result.data as any) : workspace
           )
         )
       }
@@ -109,7 +109,7 @@ function WorkspacesPageContent() {
       const result = await workspacesApi.delete(id)
       
       if (result.error) {
-        setError(result.error.message || '워크스페이스 삭제 중 오류가 발생했습니다.')
+        setError(result.error || '워크스페이스 삭제 중 오류가 발생했습니다.')
         console.error('삭제 오류:', result.error)
       } else {
         // 성공적으로 삭제된 경우 목록에서 제거
@@ -152,7 +152,7 @@ function WorkspacesPageContent() {
         console.error('생성 오류:', result.error)
       } else if (result.data) {
         // 성공적으로 생성된 경우 목록에 추가
-        setWorkspaces(prev => [result.data!, ...prev])
+        setWorkspaces(prev => [(result.data as any), ...prev])
       }
       
       setUpdateLoading(false)
@@ -178,14 +178,27 @@ function WorkspacesPageContent() {
         />
       </MainContainer>
       
-      {/* 플로팅 추가 버튼 */}
+      {/* 플로팅 버튼들 */}
       {isAuthenticated && (
-        <div className="fixed right-4 bottom-4 z-50">
+        <div className="fixed right-4 bottom-20 sm:bottom-4 z-50 flex flex-col gap-3">
+          {/* 에디터 페이지 바로가기 */}
+          <button
+            onClick={() => window.open('/editor', '_blank')}
+            className="w-14 h-14 bg-blue-600 text-white rounded-full hover:bg-blue-700 transition-colors flex items-center justify-center shadow-lg md:w-auto md:h-auto md:px-4 md:py-2 md:rounded-lg"
+            aria-label="에디터 열기"
+            title="블록 에디터"
+          >
+            <span className="text-xl">✏️</span>
+            <span className="hidden md:inline md:ml-2">에디터</span>
+          </button>
+          
+          {/* 워크스페이스 생성 */}
           <button
             onClick={handleCreateWorkspace}
-            className="w-12 h-12 bg-gray-900 text-white rounded-full hover:bg-gray-800 transition-colors flex items-center justify-center shadow-lg md:w-auto md:h-auto md:px-4 md:py-2 md:rounded-lg"
+            className="w-14 h-14 bg-gray-900 text-white rounded-full hover:bg-gray-800 transition-colors flex items-center justify-center shadow-lg md:w-auto md:h-auto md:px-4 md:py-2 md:rounded-lg"
+            aria-label="새 워크스페이스 생성"
           >
-            <PlusIcon className="w-5 h-5 md:w-4 md:h-4 md:mr-2" />
+            <PlusIcon className="w-6 h-6 md:w-4 md:h-4 md:mr-2" />
             <span className="hidden md:inline">워크스페이스</span>
           </button>
         </div>

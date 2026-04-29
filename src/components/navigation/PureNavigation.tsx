@@ -1,7 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { PureNavigationProps } from '@/types/unified-navigation.types'
+
+export interface PureNavigationProps {
+  layout: 'desktop' | 'mobile'
+  items: Array<any>
+  currentPath: string
+  onItemClick?: (item: any) => void
+  onModalOpen?: (modalId: string) => void
+  className?: string
+}
 
 /**
  * 순수 네비게이션 컴포넌트

@@ -11,6 +11,7 @@ import {
   DocumentTextIcon as PostIcon,
   UserIcon
 } from '@heroicons/react/24/solid'
+import MainContainer from '@/components/layout/MainContainer'
 
 interface SearchResult {
   id: string
@@ -230,8 +231,9 @@ function SearchPageContent() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* 모바일 헤더 */}
-      <div className="bg-white border-b border-gray-200 px-4 py-3">
-        <div className="flex items-center space-x-3">
+      <div className="bg-white border-b border-gray-200">
+        <MainContainer className="py-3">
+          <div className="flex items-center space-x-3">
           <button
             onClick={() => router.back()}
             className="flex items-center justify-center w-8 h-8 text-gray-500 hover:text-gray-700"
@@ -258,11 +260,12 @@ function SearchPageContent() {
           >
             검색
           </button>
-        </div>
+          </div>
+        </MainContainer>
       </div>
 
       {/* 메인 콘텐츠 */}
-      <div className="w-full max-w-[720px] mx-auto">
+      <MainContainer>
         {!query.trim() && recentSearches.length > 0 && (
           <div className="bg-white border-b border-gray-200 p-4">
             <div className="flex items-center justify-between mb-3">
@@ -340,7 +343,7 @@ function SearchPageContent() {
             </div>
           </div>
         )}
-      </div>
+      </MainContainer>
     </div>
   )
 }

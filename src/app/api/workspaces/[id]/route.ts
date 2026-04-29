@@ -28,7 +28,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     const { id: workspaceId } = await params;
 
     // 워크스페이스 조회
-    const { data: workspace, error } = await workspaces.get(workspaceId, supabase);
+    const { data: workspace, error } = await workspaces.get(workspaceId);
 
     if (error) {
       console.error('워크스페이스 조회 오류:', error);
@@ -46,7 +46,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     }
 
     // 소유자 권한 확인 (기본적으로는 소유자만 조회 가능, 추후 멤버 권한 추가)
-    if (workspace.ownerId !== user.id) {
+    if (workspace.owner_id !== user.id) {
       return NextResponse.json(
         { error: 'Access denied' },
         { status: 403 }
@@ -86,7 +86,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     const { id: workspaceId } = await params;
 
     // 기존 워크스페이스 확인 및 권한 검증
-    const { data: existingWorkspace, error: fetchError } = await workspaces.get(workspaceId, supabase);
+    const { data: existingWorkspace, error: fetchError } = await workspaces.get(workspaceId);
     
     if (fetchError || !existingWorkspace) {
       return NextResponse.json(
@@ -95,7 +95,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    if (existingWorkspace.ownerId !== user.id) {
+    if (existingWorkspace.owner_id !== user.id) {
       return NextResponse.json(
         { error: 'Access denied' },
         { status: 403 }
@@ -109,8 +109,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     // 워크스페이스 업데이트
     const { data: updatedWorkspace, error } = await workspaces.update(
       workspaceId,
-      updateData,
-      supabase
+      updateData
     );
 
     if (error) {
@@ -154,7 +153,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     const { id: workspaceId } = await params;
 
     // 기존 워크스페이스 확인 및 권한 검증
-    const { data: existingWorkspace, error: fetchError } = await workspaces.get(workspaceId, supabase);
+    const { data: existingWorkspace, error: fetchError } = await workspaces.get(workspaceId);
     
     if (fetchError || !existingWorkspace) {
       return NextResponse.json(
@@ -163,7 +162,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    if (existingWorkspace.ownerId !== user.id) {
+    if (existingWorkspace.owner_id !== user.id) {
       return NextResponse.json(
         { error: 'Access denied' },
         { status: 403 }
@@ -171,12 +170,12 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     }
 
     // 워크스페이스 삭제
-    const { error } = await workspaces.delete(workspaceId, supabase);
+    const { error } = await workspaces.delete(workspaceId);
 
     if (error) {
       console.error('워크스페이스 삭제 오류:', error);
       return NextResponse.json(
-        { error: error.message || 'Failed to delete workspace' },
+        { error: error || 'Failed to delete workspace' },
         { status: 400 }
       );
     }
@@ -214,7 +213,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     const { id: workspaceId } = await params;
 
     // 기존 워크스페이스 확인 및 권한 검증
-    const { data: existingWorkspace, error: fetchError } = await workspaces.get(workspaceId, supabase);
+    const { data: existingWorkspace, error: fetchError } = await workspaces.get(workspaceId);
     
     if (fetchError || !existingWorkspace) {
       return NextResponse.json(
@@ -223,7 +222,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    if (existingWorkspace.ownerId !== user.id) {
+    if (existingWorkspace.owner_id !== user.id) {
       return NextResponse.json(
         { error: 'Access denied' },
         { status: 403 }
@@ -244,8 +243,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
     // 워크스페이스 상태 업데이트
     const { data: updatedWorkspace, error } = await workspaces.updateStatus(
       workspaceId,
-      status as WorkspaceStatus,
-      supabase
+      status as WorkspaceStatus
     );
 
     if (error) {

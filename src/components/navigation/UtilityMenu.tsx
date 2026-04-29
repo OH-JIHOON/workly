@@ -1,7 +1,12 @@
 'use client'
 
-import { UtilityMenuProps } from '@/types/unified-navigation.types'
 import HamburgerMenu from './HamburgerMenu'
+
+export interface UtilityMenuProps {
+  layout: 'desktop' | 'mobile'
+  isAuthenticated?: boolean
+  className?: string
+}
 
 /**
  * 단순한 유틸리티 메뉴 컴포넌트

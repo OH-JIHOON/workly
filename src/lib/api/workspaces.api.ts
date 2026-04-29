@@ -441,6 +441,13 @@ export const workspaces = {
 function transformWorkspaceToWorkspace(workspaceData: any): WorkspaceWithDetails {
   return {
     ...workspaceData,
+    isArchived: workspaceData.is_archived,
+    isTemplate: workspaceData.is_template,
+    ownerId: workspaceData.owner_id,
+    createdAt: workspaceData.created_at,
+    updatedAt: workspaceData.updated_at,
+    startDate: workspaceData.start_date,
+    endDate: workspaceData.end_date,
     owner: workspaceData.owner ? {
       id: workspaceData.owner.id,
       name: `${workspaceData.owner.first_name} ${workspaceData.owner.last_name}`.trim(),

@@ -55,21 +55,15 @@ export async function GET(request: NextRequest) {
     });
 
     // 워크스페이스 목록 조회
-    const { data: workspaceList, error } = await workspaces.list(user.id, filters, supabase);
-    
-    if (error) {
-      console.error('워크스페이스 조회 오류:', error);
-      return NextResponse.json(
-        { error: 'Failed to fetch workspaces' },
-        { status: 500 }
-      );
-    }
+    const workspaceList = await workspaces.list(user.id, filters);
 
     return NextResponse.json({
       success: true,
-      data: workspaceList,
+      data: workspaceList.data,
       meta: {
-        total: workspaceList.length,
+        total: workspaceList.count,
+        hasMore: workspaceList.hasMore,
+        nextCursor: workspaceList.nextCursor,
         filters
       }
     });
@@ -114,8 +108,7 @@ export async function POST(request: NextRequest) {
     // 워크스페이스 생성
     const { data: newWorkspace, error } = await workspaces.create(
       workspaceData,
-      user.id,
-      supabase
+      user.id
     );
 
     if (error) {

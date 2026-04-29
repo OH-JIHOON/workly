@@ -172,7 +172,7 @@ export function WorkCard({ work, onStatusChange, onDelete, onClick, isUpdating }
               )}
               
               {/* 제목 */}
-              <h3 className={`
+              <h2 className={`
                 text-base font-semibold leading-snug
                 ${work.status === 'completed' 
                   ? 'text-gray-500 line-through' 
@@ -180,7 +180,7 @@ export function WorkCard({ work, onStatusChange, onDelete, onClick, isUpdating }
                 }
               `}>
                 {work.title}
-              </h3>
+              </h2>
             </div>
             
             {/* 설명 */}

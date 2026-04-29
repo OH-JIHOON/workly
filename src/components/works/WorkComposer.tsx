@@ -237,7 +237,7 @@ export function WorkComposer({ worksState }: WorkComposerProps) {
                     onClick={handleSubmit}
                     disabled={createLoading}
                     className={`
-                      flex items-center justify-center w-10 h-10 rounded-full
+                      flex items-center justify-center w-12 h-12 rounded-full
                       transition-all duration-200 ease-in-out
                       ${createLoading 
                         ? 'bg-gray-200 cursor-not-allowed' 
@@ -250,7 +250,7 @@ export function WorkComposer({ worksState }: WorkComposerProps) {
                     {createLoading ? (
                       <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
                     ) : (
-                      <PaperAirplaneIcon className="w-5 h-5 text-white" />
+                      <PaperAirplaneIcon className="w-6 h-6 text-white" />
                     )}
                   </button>
                 </div>
@@ -312,7 +312,7 @@ export function WorkComposer({ worksState }: WorkComposerProps) {
                     onClick={handleSubmit}
                     disabled={createLoading}
                     className={`
-                      flex items-center justify-center w-10 h-10 rounded-full
+                      flex items-center justify-center w-12 h-12 rounded-full
                       transition-all duration-200 ease-in-out
                       ${createLoading 
                         ? 'bg-gray-200 cursor-not-allowed' 
@@ -325,7 +325,7 @@ export function WorkComposer({ worksState }: WorkComposerProps) {
                     {createLoading ? (
                       <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
                     ) : (
-                      <PaperAirplaneIcon className="w-5 h-5 text-white" />
+                      <PaperAirplaneIcon className="w-6 h-6 text-white" />
                     )}
                   </button>
                 </div>

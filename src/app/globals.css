@@ -2,180 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
-/* MDXEditor CSS */
-@import '@mdxeditor/editor/style.css';
-
-/* PRD 명세: Pretendard 폰트 시스템 적용 */
+/* Pretendard 폰트 */
 @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css');
 
-/* 모바일 viewport 및 스크롤 최적화 */
-@supports (padding-bottom: env(safe-area-inset-bottom)) {
-  .pb-safe {
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-}
-
-/* 
- * 글로벌 스크롤바 숨김 정책
- * 모든 요소의 스크롤바를 기본적으로 숨기고
- * 필요한 곳에서만 scrollbar-on-hover 클래스로 선택적 표시
- */
-* {
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE and Edge */
-}
-
-*::-webkit-scrollbar {
-  display: none; /* Chrome, Safari, Opera */
-}
-
-/* 
- * 스크롤할 때만 표시되는 스크롤바
- * 호버, 포커스, 스크롤 시에만 표시
- * 모든 주요 브라우저 지원 (Chrome, Safari, Firefox, Edge)
- */
-.scrollbar-on-hover {
-  scrollbar-width: thin; /* Firefox */
-  scrollbar-color: transparent transparent; /* Firefox */
-  transition: scrollbar-color 0.3s ease;
-  -ms-overflow-style: auto; /* IE/Edge 복원 */
-}
-
-.scrollbar-on-hover:hover,
-.scrollbar-on-hover:focus-within,
-.scrollbar-on-hover.scrolling {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(156, 163, 175, 0.5) transparent;
-}
-
-.scrollbar-on-hover::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-  display: block;
-}
-
-.scrollbar-on-hover::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.scrollbar-on-hover::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 3px;
-  transition: background 0.3s ease;
-}
-
-.scrollbar-on-hover:hover::-webkit-scrollbar-thumb,
-.scrollbar-on-hover:focus-within::-webkit-scrollbar-thumb,
-.scrollbar-on-hover.scrolling::-webkit-scrollbar-thumb {
-  background: rgba(156, 163, 175, 0.5);
-}
-
-.scrollbar-on-hover:hover::-webkit-scrollbar-thumb:hover,
-.scrollbar-on-hover:focus-within::-webkit-scrollbar-thumb:hover,
-.scrollbar-on-hover.scrolling::-webkit-scrollbar-thumb:hover {
-  background: rgba(107, 114, 128, 0.7);
-}
-
-/* 레거시 커스텀 스크롤바 (호환성용) */
-.custom-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(156, 163, 175, 0.5) transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  background: rgba(156, 163, 175, 0.5);
-  border-radius: 3px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: rgba(107, 114, 128, 0.7);
-}
-
-/* 모바일 터치 최적화 */
-.touch-manipulation {
-  touch-action: manipulation;
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-/* iOS Safari viewport 이슈 해결 */
-@supports (-webkit-appearance: none) {
-  .h-screen-mobile {
-    height: 100vh;
-    height: -webkit-fill-available;
-  }
-}
-
-/* 스크롤 상태 유틸리티 클래스 */
-.scroll-container {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.scroll-container::-webkit-scrollbar {
-  display: none;
-}
-
-/* 스크롤 인디케이터 (필요시 사용) */
-.scroll-indicator {
-  position: absolute;
-  right: 4px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 4px;
-  height: 50%;
-  background: rgba(156, 163, 175, 0.3);
-  border-radius: 2px;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-}
-
-.scroll-container.scrolling .scroll-indicator {
-  opacity: 1;
-}
-
-/* 커스텀 z-index 클래스 */
-.z-45 {
-  z-index: 45;
-}
-
-.z-55 {
-  z-index: 55;
-}
-
-.z-60 {
-  z-index: 60;
-}
+/* ========================================
+   디자인 토큰 (CSS Variables)
+   ======================================== */
 
 @layer base {
   :root {
-    /* PRD 명세: 워클리 전역 색상 시스템 */
-    --primary: 37 99 235; /* #2563eb (blue-600) - Primary */
-    --primary-hover: 29 78 216; /* #1d4ed8 (blue-700) - Primary Hover */
-    --primary-light: 219 234 254; /* #dbeafe (blue-100) - Primary Light */
-    --text-main: 17 24 39; /* #111827 (gray-900) - Text Main */
-    --text-secondary: 107 114 128; /* #6b7280 (gray-500) - Text Secondary */
-    --background: 249 250 251; /* #f9fafb (gray-50) - Background */
-    --border: 229 231 235; /* #e5e7eb (gray-200) - Border */
-    --success: 5 150 105; /* #059669 (green-600) - Success */
-    --warning: 217 119 6; /* #d97706 (amber-600) - Warning */
-    --error: 220 38 38; /* #dc2626 (red-600) - Error */
-    
-    /* 기존 shadcn/ui 호환성 유지 */
+    --primary: 37 99 235;
+    --primary-hover: 29 78 216;
+    --primary-light: 219 234 254;
+    --text-main: 17 24 39;
+    --text-secondary: 107 114 128;
+    --background: 249 250 251;
+    --border: 229 231 235;
+    --success: 5 150 105;
+    --warning: 217 119 6;
+    --error: 220 38 38;
+
+    /* shadcn/ui 호환 */
     --foreground: var(--text-main);
-    --card: 255 255 255; /* #FFFFFF */
+    --card: 255 255 255;
     --card-foreground: var(--text-main);
-    --primary-foreground: 255 255 255; /* #FFFFFF */
+    --primary-foreground: 255 255 255;
     --secondary: var(--primary-light);
     --secondary-foreground: var(--primary);
     --muted: var(--background);
@@ -183,23 +34,27 @@
     --accent: var(--primary-light);
     --accent-foreground: var(--primary);
     --destructive: var(--error);
-    --destructive-foreground: 255 255 255; /* #FFFFFF */
+    --destructive-foreground: 255 255 255;
     --input: var(--border);
     --ring: var(--primary);
   }
 }
 
+/* ========================================
+   Base 스타일
+   ======================================== */
+
 @layer base {
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground;
-    /* PRD 명세: Pretendard 폰트 적용 */
     font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   }
-  
-  /* 접근성을 위한 스크린 리더 전용 텍스트 */
+
+  /* 스크린 리더 전용 */
   .sr-only {
     position: absolute;
     width: 1px;
@@ -211,20 +66,14 @@
     white-space: nowrap;
     border: 0;
   }
-  
-  /* 포커스 표시 개선 */
+
+  /* 포커스 표시 - WCAG 2.1 AA */
   *:focus-visible {
-    outline: 2px solid rgb(0 0 0 / var(--tw-text-opacity, 1));
+    outline: 2px solid #2563eb;
     outline-offset: 2px;
+    border-radius: 4px;
   }
-  
-  /* 고대비 모드 지원 */
-  @media (prefers-contrast: high) {
-    * {
-      border-color: currentColor !important;
-    }
-  }
-  
+
   /* 감소된 모션 설정 지원 */
   @media (prefers-reduced-motion: reduce) {
     *,
@@ -238,390 +87,96 @@
   }
 }
 
-/* PRD 명세: 워클리 전역 UI/UX 시스템 */
+/* ========================================
+   컴포넌트 스타일
+   ======================================== */
+
 @layer components {
+  /* 네비게이션 아이템 */
   .nav-item {
-    @apply flex items-center justify-center rounded-xl cursor-pointer transition-colors;
-    @apply hover:bg-blue-50 text-gray-500 hover:text-blue-600;
-    width: 60px;
-    height: 60px;
+    @apply w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-200;
+    @apply text-muted-foreground hover:text-foreground hover:bg-accent;
   }
-  
+
   .nav-item.active {
-    @apply bg-blue-100 text-blue-600;
+    @apply bg-primary text-primary-foreground shadow-md;
   }
-  
-  /* PRD 명세: Card 컴포넌트 - 미니멀 디자인 */
+
+  /* 카드 */
   .workly-card {
     @apply rounded-lg bg-white border border-gray-100 p-4;
   }
-  
-  /* PRD 수정: List Card - 목록 아이템들을 위한 컨테이너 카드 - 미니멀 디자인 */
-  .workly-list-card {
-    @apply rounded-lg bg-white border border-gray-100;
-  }
-  
-  /* PRD 명세: Button 컴포넌트 */
+
+  /* 버튼 */
   .workly-button {
     @apply rounded-md font-semibold px-4 py-2;
     @apply bg-blue-600 text-white hover:bg-blue-700;
     @apply transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500;
   }
-  
+
   .workly-button-outline {
     @apply rounded-md font-semibold px-4 py-2;
     @apply border border-gray-200 bg-white hover:bg-gray-50 text-gray-900;
     @apply transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500;
   }
-  
-  /* PRD 명세: Filter Chip 컴포넌트 */
+
+  /* 타이포그래피 */
+  .workly-page-title {
+    @apply text-2xl font-bold text-gray-900;
+  }
+
+  .workly-card-title {
+    @apply text-lg font-semibold text-gray-900;
+  }
+
+  .workly-body {
+    @apply text-base font-normal text-gray-900;
+  }
+
+  .workly-caption {
+    @apply text-sm font-normal text-gray-500;
+  }
+
+  /* 필터 칩 */
   .workly-filter-chip {
     @apply rounded-full bg-gray-100 text-gray-700 px-3 py-1 text-sm;
     @apply transition-colors cursor-pointer hover:bg-gray-200;
   }
-  
+
   .workly-filter-chip.active {
     @apply bg-blue-100 text-blue-700;
   }
-  
-  /* PRD 명세: 타이포그래피 시스템 */
-  .workly-page-title {
-    @apply text-2xl font-bold text-gray-900; /* 24px, Bold (700) */
-  }
-  
-  .workly-card-title {
-    @apply text-lg font-semibold text-gray-900; /* 18px, SemiBold (600) */
-  }
-  
-  .workly-body {
-    @apply text-base font-normal text-gray-900; /* 16px, Regular (400) */
-  }
-  
-  .workly-caption {
-    @apply text-sm font-normal text-gray-500; /* 14px, Regular (400) */
-  }
-  
-  /* 텍스트 클램핑 유틸리티 */
-  .line-clamp-1 {
-    display: -webkit-box;
-    -webkit-line-clamp: 1;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  
-  .line-clamp-2 {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  
-  .line-clamp-3 {
-    display: -webkit-box;
-    -webkit-line-clamp: 3;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
 }
 
-/* 마크다운 에디터 워클리 스타일 커스터마이징 */
-.w-md-editor {
-  background-color: transparent !important;
+/* ========================================
+   유틸리티
+   ======================================== */
+
+/* 스크롤바 숨김 */
+.scroll-container {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
-.w-md-editor-text-container,
-.w-md-editor-text-input,
-.w-md-editor-text-area {
-  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
-  font-size: 14px !important;
-  line-height: 1.5 !important;
+.scroll-container::-webkit-scrollbar {
+  display: none;
 }
 
-.w-md-editor-toolbar {
-  background-color: #f9fafb !important;
-  border-bottom: 1px solid #e5e7eb !important;
-}
-
-.w-md-editor-toolbar button {
-  color: #6b7280 !important;
-}
-
-.w-md-editor-toolbar button:hover {
-  background-color: #e5e7eb !important;
-  color: #2563eb !important;
-}
-
-.w-md-editor-text {
-  background-color: white !important;
-  border: none !important;
-}
-
-.w-md-editor-text-container .w-md-editor-text-input,
-.w-md-editor-text-container .w-md-editor-text-area {
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
-}
-
-.w-md-editor-text-container .w-md-editor-text-area:focus {
-  border: none !important;
-  outline: none !important;
-  box-shadow: none !important;
-}
-
-/* MDXEditor 워클리 스타일 커스터마이징 */
-.mdxeditor {
-  background-color: white !important;
-  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
-}
-
-.mdxeditor-toolbar {
-  background-color: #f9fafb !important;
-  border-bottom: 1px solid #e5e7eb !important;
-  padding: 8px 12px !important;
-}
-
-.mdxeditor-toolbar button {
-  color: #6b7280 !important;
-  border-radius: 6px !important;
-  padding: 6px 8px !important;
-}
-
-.mdxeditor-toolbar button:hover {
-  background-color: #e5e7eb !important;
-  color: #2563eb !important;
-}
-
-.mdxeditor-toolbar button[data-state="on"] {
-  background-color: #dbeafe !important;
-  color: #2563eb !important;
-}
-
-.mdxeditor-rich-text-editor {
-  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
-  font-size: 14px !important;
-  line-height: 1.6 !important;
-}
-
-.mdxeditor-rich-text-editor h1 {
-  font-size: 1.875rem !important;
-  font-weight: 700 !important;
-  margin-top: 1.5rem !important;
-  margin-bottom: 1rem !important;
-}
-
-.mdxeditor-rich-text-editor h2 {
-  font-size: 1.5rem !important;
-  font-weight: 600 !important;
-  margin-top: 1.25rem !important;
-  margin-bottom: 0.75rem !important;
-}
-
-.mdxeditor-rich-text-editor h3 {
-  font-size: 1.25rem !important;
-  font-weight: 600 !important;
-  margin-top: 1rem !important;
-  margin-bottom: 0.5rem !important;
-}
-
-.mdxeditor-rich-text-editor p {
-  margin-bottom: 1rem !important;
-}
-
-.mdxeditor-rich-text-editor ul,
-.mdxeditor-rich-text-editor ol {
-  margin-bottom: 1rem !important;
-  padding-left: 1.5rem !important;
-}
-
-.mdxeditor-rich-text-editor li {
-  margin-bottom: 0.25rem !important;
-}
-
-.mdxeditor-rich-text-editor blockquote {
-  border-left: 4px solid #2563eb !important;
-  background-color: #f8fafc !important;
-  padding: 1rem !important;
-  margin: 1rem 0 !important;
-  font-style: italic !important;
-}
-
-.mdxeditor-rich-text-editor code {
-  background-color: #f1f5f9 !important;
-  padding: 0.125rem 0.25rem !important;
-  border-radius: 0.25rem !important;
-  font-size: 0.875rem !important;
-}
-
-.mdxeditor-rich-text-editor pre {
-  background-color: #1e293b !important;
-  color: #e2e8f0 !important;
-  padding: 1rem !important;
-  border-radius: 0.5rem !important;
-  overflow-x: auto !important;
-  margin: 1rem 0 !important;
-}
-
-.mdxeditor-rich-text-editor a {
-  color: #2563eb !important;
-  text-decoration: underline !important;
-}
-
-.mdxeditor-rich-text-editor a:hover {
-  color: #1d4ed8 !important;
-}
-
-/* 업무 완료 체크박스 애니메이션 */
-@keyframes float {
-  0% {
-    transform: translateY(0) scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-20px) scale(1.2);
-    opacity: 0;
-  }
-}
-
-@keyframes sparkle {
-  0% {
-    transform: scale(0) rotate(0deg);
-    opacity: 0;
-  }
-  50% {
-    transform: scale(1) rotate(180deg);
-    opacity: 1;
-  }
-  100% {
-    transform: scale(0) rotate(360deg);
-    opacity: 0;
-  }
-}
-
-@keyframes pulse-success {
-  0% {
-    transform: scale(1);
-    background-color: rgb(34, 197, 94);
-  }
-  50% {
-    transform: scale(1.1);
-    background-color: rgb(22, 163, 74);
-  }
-  100% {
-    transform: scale(1);
-    background-color: rgb(34, 197, 94);
-  }
-}
-
-/* 프로젝트 카드 애니메이션 */
+/* 애니메이션 */
 @keyframes fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-@keyframes slide-in-from-top {
-  from {
-    transform: translateY(-10px);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
+@keyframes slide-up {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
 }
 
 .animate-fade-in {
   animation: fade-in 0.2s ease-out;
 }
 
-.animate-slide-in-from-top {
-  animation: slide-in-from-top 0.2s ease-out;
-}
-
-/* Utility classes for animations */
-.animate-in {
-  animation-duration: 0.2s;
-  animation-timing-function: ease-out;
-  animation-fill-mode: both;
-}
-
-.fade-in-0 {
-  animation-name: fade-in;
-}
-
-.slide-in-from-top-1 {
-  animation-name: slide-in-from-top;
-}
-
-/* 네비게이션 아이템 스타일 */
-.nav-item {
-  @apply w-12 h-12 rounded-xl flex items-center justify-center transition-all duration-200;
-  @apply text-muted-foreground hover:text-foreground hover:bg-accent;
-}
-
-.nav-item.active {
-  @apply bg-primary text-primary-foreground shadow-md;
-}
-
-/* 데스크톱에서 브라우저 창이 486px보다 작아지지 않게 강제 */
-html {
-  min-width: 486px !important;
-}
-
-body {
-  min-width: 486px !important;
-}
-
-/* 루트 컨테이너도 최소 너비 강제 */
-body > * {
-  min-width: 486px !important;
-}
-
-/* 플로팅 컴포저 애니메이션 */
-@keyframes slide-up {
-  from {
-    transform: translateY(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-@keyframes slide-down {
-  from {
-    transform: translateY(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateY(100%);
-    opacity: 0;
-  }
-}
-
 .animate-slide-up {
   animation: slide-up 0.3s ease-out forwards;
-}
-
-.animate-slide-down {
-  animation: slide-down 0.3s ease-out forwards;
-}
-
-/* 모바일에서 키보드 나타날 때 컴포저 위치 조정 */
-@supports (height: 100dvh) {
-  .mobile-composer {
-    height: 100dvh;
-  }
-}
-
-/* iOS Safari에서 주소창 높이 변화 대응 */
-@supports (-webkit-touch-callout: none) {
-  .ios-composer-fix {
-    padding-bottom: env(keyboard-inset-height, 0);
-  }
 }

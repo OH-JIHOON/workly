@@ -1,8 +1,12 @@
 'use client'
 
 import Link from 'next/link'
-import { BrandHeaderProps } from '@/types/unified-navigation.types'
 import { BRAND_CONFIG } from '@/constants/navigation'
+
+export interface BrandHeaderProps {
+  layout: 'desktop' | 'mobile'
+  className?: string
+}
 
 /**
  * 브랜드 헤더 컴포넌트
@@ -13,8 +17,6 @@ import { BRAND_CONFIG } from '@/constants/navigation'
  * - 모바일: 헤더 중앙
  */
 export default function BrandHeader({ layout, className = '' }: BrandHeaderProps) {
-  const config = BRAND_CONFIG.logo[layout]
-  
   // 데스크톱 스타일
   if (layout === 'desktop') {
     return (
@@ -24,10 +26,7 @@ export default function BrandHeader({ layout, className = '' }: BrandHeaderProps
           className="flex items-center justify-center w-8 h-8 font-bold text-xl text-foreground hover:text-primary transition-colors"
           aria-label="워클리 홈으로 이동"
         >
-          {config.showIcon && BRAND_CONFIG.shortName}
-          {config.showText && (
-            <span className="ml-2 hidden lg:block">{BRAND_CONFIG.name}</span>
-          )}
+          {BRAND_CONFIG.shortName}
         </Link>
       </div>
     )
@@ -38,13 +37,11 @@ export default function BrandHeader({ layout, className = '' }: BrandHeaderProps
     <div className={`flex items-center justify-center ${className}`}>
       <Link 
         href="/" 
-        className="flex items-center justify-center w-8 h-8 font-bold text-xl text-foreground"
+        className="flex items-center justify-center font-bold text-xl text-foreground"
         aria-label="워클리 홈으로 이동"
       >
-        {config.showIcon && BRAND_CONFIG.shortName}
-        {config.showText && (
-          <span className="ml-2">{BRAND_CONFIG.name}</span>
-        )}
+        <span className="mr-1">{BRAND_CONFIG.shortName}</span>
+        <span>{BRAND_CONFIG.name}</span>
       </Link>
     </div>
   )

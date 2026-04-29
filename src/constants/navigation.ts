@@ -1,21 +1,17 @@
 /**
  * 통합 네비게이션 시스템 상수
- * 워클리 고유 방법론 - 3개 핵심 네비게이션 항목 (간소화)
+ * 워클리 3개 핵심 네비게이션 항목
  */
 
-import { 
+import {
   Squares2X2Icon,
   FolderIcon,
-  InboxIcon,
-  FlagIcon,
   UserIcon
 } from '@heroicons/react/24/outline'
-import { 
+import {
   Squares2X2Icon as Squares2X2IconSolid,
   FolderIcon as FolderIconSolid,
-  InboxIcon as InboxIconSolid,
-  FlagIcon as FlagIconSolid,
-  UserIcon as UserIconSolid 
+  UserIcon as UserIconSolid
 } from '@heroicons/react/24/solid'
 
 // 네비게이션 설정 상수
@@ -23,38 +19,30 @@ export const NAVIGATION_CONFIG = {
   DESKTOP_SIDEBAR_WIDTH: 76,
   MOBILE_HEADER_HEIGHT: 60,
   MOBILE_NAV_HEIGHT: 60,
-  BRAND_POSITION: {
-    desktop: 'sidebar-top',
-    mobile: 'header-center'
-  },
-  UTILITY_POSITION: {
-    desktop: 'sidebar-bottom',
-    mobile: 'header-left'
-  }
 } as const
 
-// 워클리 3개 핵심 네비게이션 항목 (간소화)
+// 워클리 3개 핵심 네비게이션 항목
 export const NAVIGATION_ITEMS = [
-  { 
+  {
     id: 'tasks',
-    name: 'Work', 
-    href: '/', 
-    icon: Squares2X2Icon, 
-    activeIcon: Squares2X2IconSolid 
+    name: 'Work',
+    href: '/',
+    icon: Squares2X2Icon,
+    activeIcon: Squares2X2IconSolid
   },
-  { 
+  {
     id: 'workspaces',
-    name: 'Workspace', 
-    href: '/workspaces', 
-    icon: FolderIcon, 
-    activeIcon: FolderIconSolid 
+    name: 'Workspace',
+    href: '/workspaces',
+    icon: FolderIcon,
+    activeIcon: FolderIconSolid
   },
-  { 
+  {
     id: 'profile',
-    name: 'Worker', 
-    href: '/profile', 
-    icon: UserIcon, 
-    activeIcon: UserIconSolid 
+    name: 'Worker',
+    href: '/profile',
+    icon: UserIcon,
+    activeIcon: UserIconSolid
   },
 ] as const
 
@@ -62,23 +50,13 @@ export const NAVIGATION_ITEMS = [
 export const BRAND_CONFIG = {
   name: 'Workly',
   shortName: 'W',
-  logo: {
-    desktop: {
-      showText: false,
-      showIcon: true
-    },
-    mobile: {
-      showText: false, 
-      showIcon: true
-    }
-  }
 } as const
 
 // 유틸리티 메뉴 설정
 export const UTILITY_CONFIG = {
   search: {
     enabled: true,
-    placeholder: 'Work, Workspace, 게시글 통합검색...'
+    placeholder: 'Work, Workspace 통합검색...'
   },
   menu: {
     sections: [

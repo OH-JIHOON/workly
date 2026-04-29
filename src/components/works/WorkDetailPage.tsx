@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Work, WorkStatus, WorkPriority, UpdateWorkDto } from '@/types/work.types';
-import { WorkMarkdownEditor } from './WorkMarkdownEditor';
+import MainContainer from '@/components/layout/MainContainer';
 
 interface WorkDetailPageProps {
   workId: string;
@@ -21,7 +21,7 @@ export function WorkDetailPage({ workId }: WorkDetailPageProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
-  const [markdownContent, setMarkdownContent] = useState('');
+  const [editorContent, setEditorContent] = useState<any>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
@@ -78,8 +78,25 @@ export function WorkDetailPage({ workId }: WorkDetailPageProps) {
         }
         
         setWork(responseData.data);
-        // WorkDetail 인터페이스의 descriptionMarkdown 활용
-        setMarkdownContent(responseData.data.descriptionMarkdown || responseData.data.description || '');
+        // editor content 설정 (JSON 형태로 저장된 경우 파싱, 아니면 빈 문서)
+        try {
+          const content = responseData.data.descriptionMarkdown || responseData.data.description;
+          if (content) {
+            // 기존 마크다운이나 텍스트를 JSON으로 변환
+            setEditorContent({
+              type: 'doc',
+              content: [
+                {
+                  type: 'paragraph',
+                  content: [{ type: 'text', text: content }]
+                }
+              ]
+            });
+          }
+        } catch (error) {
+          console.warn('콘텐츠 파싱 오류:', error);
+          setEditorContent(null);
+        }
         
       } catch (error) {
         console.error('워크 로드 오류:', error);
@@ -130,8 +147,8 @@ export function WorkDetailPage({ workId }: WorkDetailPageProps) {
         },
         body: JSON.stringify({
           ...updates,
-          // 마크다운 내용 포함
-          descriptionMarkdown: markdownContent
+          // editor 내용을 JSON으로 저장
+          descriptionMarkdown: JSON.stringify(editorContent)
         })
       });
 
@@ -229,7 +246,7 @@ export function WorkDetailPage({ workId }: WorkDetailPageProps) {
     <div className="min-h-screen bg-gray-50/50">
       {/* 헤더 - 뒤로가기 및 저장 버튼 */}
       <div className="bg-white/95 backdrop-blur-sm border-b border-gray-100 sticky top-0 z-10">
-        <div className="max-w-4xl mx-auto px-6 py-5 flex items-center justify-between">
+        <MainContainer className="py-5 flex items-center justify-between">
           <button
             onClick={handleGoBack}
             className="flex items-center gap-2 text-gray-600 hover:text-gray-900 hover:bg-gray-50 px-3 py-2 rounded-lg transition-all"
@@ -295,11 +312,11 @@ export function WorkDetailPage({ workId }: WorkDetailPageProps) {
               )}
             </div>
           </div>
-        </div>
+        </MainContainer>
       </div>
 
       {/* 메인 컨텐츠 */}
-      <div className="max-w-4xl mx-auto px-6 py-10">
+      <MainContainer className="py-10">
         {/* 속성 편집 섹션 - 노션 스타일 */}
         {work && (
           <WorkDetailHeader 
@@ -309,32 +326,19 @@ export function WorkDetailPage({ workId }: WorkDetailPageProps) {
           />
         )}
 
-        {/* 마크다운 에디터 섹션 */}  
-        <div className="mt-10">
-          <WorkMarkdownEditor
-            content={markdownContent}
-            onChange={(content) => {
-              setMarkdownContent(content);
+        {/* 심플 에디터 섹션 */}  
+        <div className="mt-10 bg-white rounded-xl border border-gray-100 min-h-[600px] p-6">
+          <textarea
+            value={editorContent?.content?.[0]?.content?.[0]?.text || typeof editorContent === 'string' ? editorContent : ''}
+            onChange={(e) => {
+              setEditorContent(e.target.value);
               setHasChanges(true);
             }}
-            placeholder="# 워크 노트
-
-이곳에 마크다운으로 자유롭게 작성하세요.
-
-## 체크리스트
-- [ ] 할 일 1
-- [ ] 할 일 2  
-- [x] 완료된 일
-
-## 코드 블록
-```javascript
-const hello = 'world';
-```
-
-> 중요한 내용은 인용문으로 작성"
+            placeholder="여기에 업무 내용을 작성하세요..."
+            className="w-full h-[550px] resize-none outline-none text-gray-800 leading-relaxed"
           />
         </div>
-      </div>
+      </MainContainer>
 
       {/* 삭제 확인 모달 */}
       {showDeleteModal && (

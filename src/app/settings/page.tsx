@@ -9,6 +9,7 @@ import {
   ComputerDesktopIcon,
   BellIcon 
 } from '@heroicons/react/24/outline'
+import MainContainer from '@/components/layout/MainContainer'
 
 interface SettingSectionProps {
   title: string
@@ -71,13 +72,13 @@ export default function SettingsPage() {
     <div className="min-h-screen bg-background">
       {/* 헤더 */}
       <div className="sticky top-0 bg-background border-b border-border z-10">
-        <div className="max-w-[720px] mx-auto px-0 md:px-6 py-4">
-          <h1 className="text-xl font-bold text-foreground">설정</h1>
-        </div>
+        <MainContainer>
+          <h1 className="text-xl font-bold text-foreground py-4">설정</h1>
+        </MainContainer>
       </div>
 
       {/* 설정 내용 */}
-      <div className="max-w-[720px] mx-auto p-4 md:p-6 space-y-8">
+      <MainContainer className="p-4 md:p-6 space-y-8">
         {/* 언어 설정 */}
         <SettingSection 
           title="언어 설정"
@@ -197,7 +198,7 @@ export default function SettingsPage() {
             </button>
           </div>
         </div>
-      </div>
+      </MainContainer>
     </div>
   )
 }

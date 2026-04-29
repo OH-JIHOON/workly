@@ -1,9 +1,10 @@
 import React from 'react';
+import MainContainer from '@/components/layout/MainContainer';
 
 const PrivacyPolicyPage = () => {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <div className="max-w-[720px] mx-auto px-4 py-12">
+      <MainContainer className="py-12">
         <h1 className="text-4xl font-bold mb-8 text-center">개인정보처리방침</h1>
         <div className="space-y-6 bg-card p-8 rounded-lg shadow-md">
           <p className="text-muted-foreground">최종 수정일: 2025년 7월 26일</p>
@@ -55,7 +56,7 @@ const PrivacyPolicyPage = () => {
             <p className="text-sm text-destructive-foreground">본 개인정보처리방침은 `WorklyPlanning.md` 문서를 기반으로 생성된 예시이며, 법적 효력을 갖지 않습니다. 실제 서비스 운영 시에는 반드시 법률 전문가의 검토를 거쳐야 합니다.</p>
           </div>
         </div>
-      </div>
+      </MainContainer>
     </div>
   );
 };

@@ -4,16 +4,15 @@ import React, { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Work, WorkStatus, WorkViewType } from '@/types/work.types';
 import { useAdvancedWorks } from '@/hooks/useAdvancedWorks';
-import { useWorks } from '@/hooks/useWorks';
 import { useAuth } from '@/lib/stores/auth.store';
 import { WorkCard } from './WorkCard';
 import { WorkViewTabs } from './WorkViewTabs';
 import { SmartFilterBar } from './SmartFilterBar';
 import { SortDropdown } from './SortDropdown';
 
-// 기존 props는 호환성을 위해 유지하면서 새로운 props도 지원
+// props 수정 - worksState를 필수로 변경하여 중복 훅 호출 방지
 interface WorkListProps {
-  worksState?: ReturnType<typeof useWorks>; // 기존 호환성용
+  worksState: ReturnType<typeof useAdvancedWorks>; // 상위에서 전달받은 state 필수
   className?: string;
 }
 
@@ -21,11 +20,8 @@ export function WorkList({ worksState, className = '' }: WorkListProps) {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
   const router = useRouter();
   
-  // 새로운 고급 워크 관리 훅 사용
-  const advancedWorks = useAdvancedWorks();
-  
-  // 기존 worksState가 제공된 경우 호환성 모드, 아니면 새로운 시스템 사용
-  const workSystem = worksState || advancedWorks;
+  // 상위에서 전달받은 worksState 사용 (중복 훅 호출 방지)
+  const workSystem = worksState;
   
   const {
     loading,
@@ -35,34 +31,29 @@ export function WorkList({ worksState, className = '' }: WorkListProps) {
     updateLoading
   } = workSystem;
 
-  // 새 시스템인지 확인하는 타입 가드
-  const isAdvancedSystem = (system: any): system is ReturnType<typeof useAdvancedWorks> => {
-    return 'filteredWorks' in system;
-  };
-
-  // 새로운 시스템의 추가 기능들
-  const filteredWorks = isAdvancedSystem(workSystem) ? workSystem.filteredWorks : { works: [], totalCount: 0, filteredCount: 0, appliedFilters: [], availableFilters: [] };
-  const availableFilterOptions = isAdvancedSystem(workSystem) ? workSystem.availableFilterOptions : [];
-  const filtersAndSort = isAdvancedSystem(workSystem) ? workSystem.filtersAndSort : null;
-  const setView = isAdvancedSystem(workSystem) ? workSystem.setView : () => {};
-  const addFilter = isAdvancedSystem(workSystem) ? workSystem.addFilter : () => {};
-  const removeFilter = isAdvancedSystem(workSystem) ? workSystem.removeFilter : () => {};
-  const clearAllFilters = isAdvancedSystem(workSystem) ? workSystem.clearAllFilters : () => {};
-  const setSorting = isAdvancedSystem(workSystem) ? workSystem.setSorting : () => {};
-  const setSearchQuery = isAdvancedSystem(workSystem) ? workSystem.setSearchQuery : () => {};
+  // worksState가 useAdvancedWorks 타입이므로 타입 가드 불필요
+  const filteredWorks = workSystem.filteredWorks;
+  const availableFilterOptions = workSystem.availableFilterOptions;
+  const filtersAndSort = workSystem.filtersAndSort;
+  const setView = workSystem.setView;
+  const addFilter = workSystem.addFilter;
+  const removeFilter = workSystem.removeFilter;
+  const clearAllFilters = workSystem.clearAllFilters;
+  const setSorting = workSystem.setSorting;
+  const setSearchQuery = workSystem.setSearchQuery;
 
   // 표시할 워크 목록 (새 시스템이면 필터링된 워크, 기존 시스템이면 정렬된 워크)
   const displayWorks = filteredWorks.works;
   
   // 탭별 워크 개수 계산
   const workCounts = useMemo(() => {
-    const allWorks = 'works' in workSystem ? workSystem.works || [] : [];
+    const allWorks = workSystem.works || [];
     return {
       active: allWorks.filter(w => w.status === 'todo').length,
       onHold: allWorks.filter(w => w.status === 'on-hold').length,
       completed: allWorks.filter(w => w.status === 'completed').length,
     };
-  }, ['works' in workSystem ? workSystem.works : []]);
+  }, [workSystem.works]);
 
   const handleStatusChange = (id: string, status: WorkStatus) => {
     updateWorkStatus(id, status);
@@ -77,8 +68,8 @@ export function WorkList({ worksState, className = '' }: WorkListProps) {
     }
   };
 
-  // 새 시스템인지 확인
-  const isNewSystem = isAdvancedSystem(workSystem);
+  // 새 시스템 사용 (항상 useAdvancedWorks 사용하므로 true)
+  const isNewSystem = true;
 
   // 인증되지 않음
   if (!isAuthenticated) {
@@ -135,7 +126,7 @@ export function WorkList({ worksState, className = '' }: WorkListProps) {
         <h3 className="text-red-800 font-medium mb-2">오류가 발생했습니다</h3>
         <p className="text-red-600 text-sm mb-3">{error}</p>
         <button
-          onClick={() => 'fetchWorks' in workSystem && workSystem.fetchWorks({})}
+          onClick={() => workSystem.fetchWorks({})}
           className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"
         >
           다시 시도

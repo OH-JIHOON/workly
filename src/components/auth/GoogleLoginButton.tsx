@@ -52,15 +52,24 @@ export default function GoogleLoginButton({
       type="button"
       onClick={handleGoogleLogin}
       disabled={isLoadingState || disabled}
-      className="w-full flex justify-center items-center px-4 py-3 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+      aria-label={isLoadingState ? "구글 계정으로 로그인 처리 중..." : `${text} - 새 창에서 구글 인증 페이지가 열립니다`}
+      aria-busy={isLoadingState}
+      aria-describedby="google-login-help"
+      className="w-full flex justify-center items-center px-4 py-4 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors min-h-[48px]"
     >
       {isLoadingState ? (
         <>
-          <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+          <svg 
+            className="animate-spin -ml-1 mr-3 h-5 w-5 text-gray-500" 
+            xmlns="http://www.w3.org/2000/svg" 
+            fill="none" 
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
-          로그인 중...
+          <span aria-live="polite">로그인 중...</span>
         </>
       ) : (
         <>
@@ -69,6 +78,9 @@ export default function GoogleLoginButton({
             className="w-5 h-5 mr-3"
             viewBox="0 0 24 24"
             xmlns="http://www.w3.org/2000/svg"
+            aria-hidden="true"
+            role="img"
+            alt="Google 로고"
           >
             <path
               fill="#4285F4"
@@ -90,6 +102,9 @@ export default function GoogleLoginButton({
           {text}
         </>
       )}
+      <span id="google-login-help" className="sr-only">
+        구글 계정을 사용하여 안전하게 로그인합니다. 새 창에서 구글 인증 페이지가 열립니다.
+      </span>
     </button>
   );
 }

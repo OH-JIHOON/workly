@@ -29,6 +29,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     return (
       <button
+        type="button"
         className={cn(
           baseClasses,
           variants[variant],
@@ -37,12 +38,17 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         )}
         ref={ref}
         disabled={disabled || loading}
+        aria-busy={loading}
+        aria-disabled={disabled || loading}
         {...props}
       >
         {loading ? (
           <div className="flex items-center space-x-2">
-            <div className="w-4 h-4 border-2 border-current border-r-transparent rounded-full animate-spin" />
-            <span>로딩중...</span>
+            <div 
+              className="w-4 h-4 border-2 border-current border-r-transparent rounded-full animate-spin" 
+              aria-hidden="true"
+            />
+            <span aria-live="polite">로딩중...</span>
           </div>
         ) : (
           children
